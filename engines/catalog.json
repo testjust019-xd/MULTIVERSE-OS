@@ -1,17 +1,289 @@
 {
-  "_note": "Les commandes sont des gabarits : verifie les flags selon la version installee de chaque moteur. BIOS/firmwares fournis par l'utilisateur dans /data/firmware/<systeme>/.",
+  "_note": "Catalogue declaratif MULTIVERSE. Les statuts indiquent la maturite generale de l'emulation, pas une garantie par jeu. Les commandes restent des gabarits a valider. BIOS, firmwares, cles et jeux sont fournis legalement par l'utilisateur dans /data/firmware/<systeme>/ ou son espace prive.",
   "systems": {
-    "ps1":  {"name": "PlayStation",   "engine": "duckstation", "kind": "container", "boot_menu": "BIOS PS1 (vrai menu carte memoire/CD)", "cmd": ["duckstation-qt", "-bios", "-fullscreen", "-nogui"], "needs": ["bios"]},
-    "ps2":  {"name": "PlayStation 2", "engine": "pcsx2",       "kind": "container", "boot_menu": "BIOS PS2 (vrai menu, fast boot desactive)", "cmd": ["pcsx2-qt", "-bios", "-fullscreen", "-nogui"], "needs": ["bios"]},
-    "ps3":  {"name": "PlayStation 3", "engine": "rpcs3",       "kind": "container", "boot_menu": "XMB (firmware PS3UPDAT.PUP installe)", "cmd": ["rpcs3"], "needs": ["firmware"]},
-    "gc":   {"name": "GameCube",      "engine": "dolphin",     "kind": "container", "boot_menu": "IPL GameCube (BIOS fourni)", "cmd": ["dolphin-emu", "--exec-nogui"], "needs": ["bios"]},
-    "wii":  {"name": "Wii",           "engine": "dolphin",     "kind": "container", "boot_menu": "Wii Menu (NAND fournie)", "cmd": ["dolphin-emu"], "needs": ["nand"]},
-    "xbox": {"name": "Xbox",          "engine": "xemu",        "kind": "container", "boot_menu": "Dashboard Xbox (BIOS + disque HDD fournis)", "cmd": ["xemu", "-full-screen"], "needs": ["bios", "hdd"]},
-    "x360": {"name": "Xbox 360",      "engine": "xenia",       "kind": "container", "boot_menu": "aucun vrai dashboard (jeux directs)", "cmd": ["xenia"], "needs": [], "experimental": true},
-    "switch": {"name": "Nintendo Switch", "engine": "a-definir", "kind": "container", "boot_menu": "variable selon le moteur", "cmd": [], "needs": ["firmware", "keys"], "experimental": true},
-    "android": {"name": "Android",    "engine": "waydroid",    "kind": "container", "boot_menu": "Android complet", "cmd": ["waydroid", "show-full-ui"], "needs": []},
-    "wine": {"name": "Jeux Windows (Wine/Proton)", "engine": "wine", "kind": "container", "boot_menu": "bureau ou jeu direct", "cmd": ["wine", "explorer"], "needs": []},
-    "win": {"name": "Windows 7 a 11 (VM)", "engine": "qemu-kvm", "kind": "vm", "boot_menu": "vrai Windows", "cmd": ["qemu-system-x86_64", "-enable-kvm", "-m", "8G", "-smp", "4"], "needs": ["iso", "kvm"]},
-    "linux": {"name": "Linux (VM)",   "engine": "qemu-kvm",    "kind": "vm", "boot_menu": "vrai Linux", "cmd": ["qemu-system-x86_64", "-enable-kvm", "-m", "4G", "-smp", "2"], "needs": ["iso", "kvm"]}
+    "ps1": {
+      "name": "PlayStation",
+      "family": "sony",
+      "engine": "duckstation",
+      "kind": "container",
+      "status": "stable",
+      "boot_menu": "BIOS PS1 (vrai menu carte memoire/CD)",
+      "cmd": ["duckstation-qt", "-bios", "-fullscreen", "-nogui"],
+      "needs": ["bios"]
+    },
+    "ps2": {
+      "name": "PlayStation 2",
+      "family": "sony",
+      "engine": "pcsx2",
+      "kind": "container",
+      "status": "stable",
+      "boot_menu": "BIOS PS2 (vrai menu, fast boot desactive)",
+      "cmd": ["pcsx2-qt", "-bios", "-fullscreen", "-nogui"],
+      "needs": ["bios"]
+    },
+    "ps3": {
+      "name": "PlayStation 3",
+      "family": "sony",
+      "engine": "rpcs3",
+      "kind": "container",
+      "status": "variable",
+      "boot_menu": "XMB (firmware PS3 installe)",
+      "cmd": ["rpcs3"],
+      "needs": ["firmware"]
+    },
+    "ps4": {
+      "name": "PlayStation 4",
+      "family": "sony",
+      "engine": "shadps4",
+      "kind": "container",
+      "status": "experimental",
+      "catalog_only": true,
+      "boot_menu": "Support experimental, compatibilite limitee",
+      "cmd": [],
+      "needs": ["firmware"]
+    },
+    "ps5": {
+      "name": "PlayStation 5",
+      "family": "sony",
+      "engine": null,
+      "kind": "container",
+      "status": "very_experimental",
+      "catalog_only": true,
+      "boot_menu": "Recherche experimentale, pas de moteur generaliste pret pour le jeu",
+      "cmd": [],
+      "needs": []
+    },
+    "psp": {
+      "name": "PlayStation Portable",
+      "family": "sony",
+      "engine": "ppsspp",
+      "kind": "container",
+      "status": "stable",
+      "catalog_only": true,
+      "boot_menu": "Menu de l'emulateur",
+      "cmd": [],
+      "needs": []
+    },
+    "vita": {
+      "name": "PlayStation Vita",
+      "family": "sony",
+      "engine": "vita3k",
+      "kind": "container",
+      "status": "variable",
+      "catalog_only": true,
+      "boot_menu": "Menu de l'emulateur",
+      "cmd": [],
+      "needs": ["firmware"]
+    },
+    "xbox": {
+      "name": "Xbox",
+      "family": "microsoft",
+      "engine": "xemu",
+      "kind": "container",
+      "status": "stable",
+      "boot_menu": "Dashboard Xbox (BIOS + disque HDD fournis)",
+      "cmd": ["xemu", "-full-screen"],
+      "needs": ["bios", "hdd"]
+    },
+    "x360": {
+      "name": "Xbox 360",
+      "family": "microsoft",
+      "engine": "xenia",
+      "kind": "container",
+      "status": "variable",
+      "catalog_only": true,
+      "boot_menu": "Compatibilite variable selon les jeux",
+      "cmd": ["xenia"],
+      "needs": [],
+      "experimental": true
+    },
+    "xbox_one": {
+      "name": "Xbox One",
+      "family": "microsoft",
+      "engine": null,
+      "kind": "container",
+      "status": "very_experimental",
+      "catalog_only": true,
+      "boot_menu": "Recherche experimentale, pas de solution generaliste utilisable",
+      "cmd": [],
+      "needs": []
+    },
+    "xbox_series": {
+      "name": "Xbox Series X/S",
+      "family": "microsoft",
+      "engine": null,
+      "kind": "container",
+      "status": "very_experimental",
+      "catalog_only": true,
+      "boot_menu": "Recherche experimentale, pas de solution generaliste utilisable",
+      "cmd": [],
+      "needs": []
+    },
+    "nes": {
+      "name": "Nintendo Entertainment System",
+      "family": "nintendo",
+      "engine": "mesen",
+      "kind": "container",
+      "status": "stable",
+      "catalog_only": true,
+      "boot_menu": "Menu de l'emulateur",
+      "cmd": [],
+      "needs": []
+    },
+    "snes": {
+      "name": "Super Nintendo",
+      "family": "nintendo",
+      "engine": "snes9x",
+      "kind": "container",
+      "status": "stable",
+      "catalog_only": true,
+      "boot_menu": "Menu de l'emulateur",
+      "cmd": [],
+      "needs": []
+    },
+    "n64": {
+      "name": "Nintendo 64",
+      "family": "nintendo",
+      "engine": "mupen64plus",
+      "kind": "container",
+      "status": "stable",
+      "catalog_only": true,
+      "boot_menu": "Menu de l'emulateur",
+      "cmd": [],
+      "needs": []
+    },
+    "gb": {
+      "name": "Game Boy / Game Boy Color",
+      "family": "nintendo",
+      "engine": "gambatte",
+      "kind": "container",
+      "status": "stable",
+      "catalog_only": true,
+      "boot_menu": "Menu de l'emulateur",
+      "cmd": [],
+      "needs": []
+    },
+    "gba": {
+      "name": "Game Boy Advance",
+      "family": "nintendo",
+      "engine": "mgba",
+      "kind": "container",
+      "status": "stable",
+      "catalog_only": true,
+      "boot_menu": "Menu de l'emulateur",
+      "cmd": [],
+      "needs": []
+    },
+    "ds": {
+      "name": "Nintendo DS",
+      "family": "nintendo",
+      "engine": "melonds",
+      "kind": "container",
+      "status": "stable",
+      "catalog_only": true,
+      "boot_menu": "Menu de l'emulateur",
+      "cmd": [],
+      "needs": []
+    },
+    "3ds": {
+      "name": "Nintendo 3DS",
+      "family": "nintendo",
+      "engine": "azahar",
+      "kind": "container",
+      "status": "variable",
+      "catalog_only": true,
+      "boot_menu": "Compatibilite variable selon les jeux",
+      "cmd": [],
+      "needs": ["firmware"]
+    },
+    "gc": {
+      "name": "GameCube",
+      "family": "nintendo",
+      "engine": "dolphin",
+      "kind": "container",
+      "status": "stable",
+      "boot_menu": "IPL GameCube (BIOS fourni)",
+      "cmd": ["dolphin-emu", "--exec-nogui"],
+      "needs": ["bios"]
+    },
+    "wii": {
+      "name": "Wii",
+      "family": "nintendo",
+      "engine": "dolphin",
+      "kind": "container",
+      "status": "stable",
+      "boot_menu": "Wii Menu (NAND fournie)",
+      "cmd": ["dolphin-emu"],
+      "needs": ["nand"]
+    },
+    "wiiu": {
+      "name": "Wii U",
+      "family": "nintendo",
+      "engine": "cemu",
+      "kind": "container",
+      "status": "variable",
+      "catalog_only": true,
+      "boot_menu": "Menu et jeux selon la configuration Cemu",
+      "cmd": [],
+      "needs": ["firmware"]
+    },
+    "switch": {
+      "name": "Nintendo Switch",
+      "family": "nintendo",
+      "engine": "a-configurer",
+      "kind": "container",
+      "status": "available",
+      "catalog_only": true,
+      "boot_menu": "Support disponible via plusieurs moteurs; compatibilite variable selon le jeu",
+      "cmd": [],
+      "needs": ["firmware", "keys"]
+    },
+    "switch2": {
+      "name": "Nintendo Switch 2",
+      "family": "nintendo",
+      "engine": null,
+      "kind": "container",
+      "status": "very_experimental",
+      "catalog_only": true,
+      "boot_menu": "Emulation tres experimentale",
+      "cmd": [],
+      "needs": []
+    },
+    "android": {
+      "name": "Android",
+      "family": "mobile",
+      "engine": "waydroid",
+      "kind": "container",
+      "boot_menu": "Android complet",
+      "cmd": ["waydroid", "show-full-ui"],
+      "needs": []
+    },
+    "wine": {
+      "name": "Jeux Windows (Wine/Proton)",
+      "family": "pc",
+      "engine": "wine",
+      "kind": "container",
+      "boot_menu": "Bureau ou jeu direct",
+      "cmd": ["wine", "explorer"],
+      "needs": []
+    },
+    "win": {
+      "name": "Windows 7 a 11 (VM)",
+      "family": "pc",
+      "engine": "qemu-kvm",
+      "kind": "vm",
+      "boot_menu": "Vrai Windows",
+      "cmd": ["qemu-system-x86_64", "-enable-kvm", "-m", "8G", "-smp", "4"],
+      "needs": ["iso", "kvm"]
+    },
+    "linux": {
+      "name": "Linux (VM)",
+      "family": "pc",
+      "engine": "qemu-kvm",
+      "kind": "vm",
+      "boot_menu": "Vrai Linux",
+      "cmd": ["qemu-system-x86_64", "-enable-kvm", "-m", "4G", "-smp", "2"],
+      "needs": ["iso", "kvm"]
+    }
   }
 }
