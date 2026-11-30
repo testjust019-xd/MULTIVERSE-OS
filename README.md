@@ -22,7 +22,7 @@ Le catalogue central est defini dans `engines/catalog.json`. Il regroupe les fam
 
 Les champs `status` indiquent la maturite generale : `stable`, `variable`, `available`, `experimental` ou `very_experimental`. Ils ne garantissent jamais la compatibilite de chaque jeu.
 
-**Important :** une entree avec `catalog_only: true` est referencee dans le catalogue mais n'est pas encore executable par l'agent. Les commandes et l'installation de ces moteurs seront integrees et testees progressivement. La Nintendo Switch est referencee comme support disponible, avec compatibilite variable selon le moteur et le jeu. PS5, Xbox One/Series et Switch 2 restent des entrees de recherche/compatibilite experimentale, pas des promesses de jeu fonctionnel.
+**Important :** une entree avec `catalog_only: true` est referencee dans le catalogue mais n'est pas encore executable par l'agent. L'API expose maintenant `available`, `engine_installed` et `availability_reason` pour distinguer un moteur installe d'une simple entree de catalogue. La Nintendo Switch est referencee comme support disponible, avec compatibilite variable selon le moteur et le jeu. PS5, Xbox One/Series et Switch 2 restent des entrees de recherche/compatibilite experimentale, pas des promesses de jeu fonctionnel.
 
 Aucun BIOS, firmware, jeu, cle ou image proprietaire n'est fourni par MULTIVERSE. L'utilisateur doit fournir ses propres fichiers obtenus legalement.
 
@@ -81,13 +81,15 @@ Variables : `MV_MODE`, `MV_SECRET`, `MV_OPEN_REGISTRATION` (0 = inscriptions fer
 - Audio (Ogg/Opus, PulseAudio prive par session)
 - Sauvegardes par utilisateur : `/data/users/<user>/<systeme>/` (variable `MV_SAVES` donnee au moteur)
 - Limite de sessions, verification des BIOS/firmwares manquants, `/api/status`
-- Script d'installation des moteurs : `scripts/install-engines.sh` + `engines/sources.env`
+- Installation des moteurs disponibles pendant le build Docker via `scripts/install-engines.sh` ; les moteurs optionnels absents des depots sont ignores et signales.
+- Diagnostic reel par systeme via `GET /api/systems` (`available`, `engine_installed`, `availability_reason`). Un lancement refuse proprement les moteurs non installes ou encore experimentaux (`catalog_only`).
 - Profils par moteur (`agent/profiles.py`) : config isolee par utilisateur, BIOS/firmware et saves branches, vrai menu au demarrage, firmware PS3 installe une fois, disque qcow2 par utilisateur pour les VM
 
 ## A faire
-1. **Isolation** : un conteneur par session, reseau coupe par defaut (avant d'ouvrir les VM au public)
-2. Valider les cles de config de `agent/profiles.py` sur les vraies versions des moteurs (premier test)
-3. WebRTC a la place du MJPEG (latence), encodage GPU (NVENC)
-4. Arret automatique du pod quand personne n'est connecte (economie RunPod) et paiement du premium
-5. Telechargement/gestion des moteurs depuis l'interface, firmware PS3 au premier lancement depuis l'UI
-6. Multi-machines (plusieurs agents derriere une seule interface)
+1. Integrer progressivement les moteurs encore marques `catalog_only` et valider leurs commandes/options sur les versions installees.
+2. **Isolation** : un conteneur par session, reseau coupe par defaut (avant d'ouvrir les VM au public)
+3. Valider les cles de config de `agent/profiles.py` sur les vraies versions des moteurs (premier test)
+4. WebRTC a la place du MJPEG (latence), encodage GPU (NVENC)
+5. Arret automatique du pod quand personne n'est connecte (economie RunPod) et paiement du premium
+6. Telechargement/gestion des moteurs depuis l'interface, firmware PS3 au premier lancement depuis l'UI
+7. Multi-machines (plusieurs agents derriere une seule interface)
