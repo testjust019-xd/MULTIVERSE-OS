@@ -62,6 +62,11 @@ def has_kvm() -> bool:
     return os.path.exists("/dev/kvm")
 
 
+def engine_binary(system: dict) -> str | None:
+    cmd = system.get("cmd") or []
+    return shutil.which(cmd[0]) if cmd else None
+
+
 def safe(name: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "", name)[:32] or "default"
 
@@ -328,8 +333,21 @@ def admin_sessions(_: dict = Depends(admin_only)):
 def systems(u: dict = Depends(current_user)):
     out = []
     for sid, s in CATALOG.items():
-        ok = (has_kvm() if s["kind"] == "vm" else True) and bool(s["cmd"])
-        out.append({"id": sid, **s, "available": ok, "missing": missing_files(fw_dir(u, sid), s["needs"])})
+        binary = engine_binary(s)
+        configured = bool(s.get("cmd")) and not s.get("catalog_only", False)
+        kvm_ok = s["kind"] != "vm" or has_kvm()
+        ok = configured and binary is not None and kvm_ok
+        reason = None
+        if s.get("catalog_only"):
+            reason = "Moteur non integre a l'agent"
+        elif not s.get("cmd"):
+            reason = "Commande de lancement non configuree"
+        elif not binary:
+            reason = f"Binaire absent : {s['cmd'][0]}"
+        elif not kvm_ok:
+            reason = "KVM indisponible (/dev/kvm absent)"
+        out.append({"id": sid, **s, "available": ok, "engine_installed": binary is not None,
+                    "availability_reason": reason, "missing": missing_files(fw_dir(u, sid), s["needs"])})
     return out
 
 
@@ -342,8 +360,14 @@ def status():
 @app.post("/api/sessions/{system_id}")
 def start(system_id: str, u: dict = Depends(current_user)):
     s = CATALOG.get(system_id)
-    if not s or not s["cmd"]:
-        raise HTTPException(404, "Systeme inconnu ou non configure")
+    if not s:
+        raise HTTPException(404, "Systeme inconnu")
+    if s.get("catalog_only"):
+        raise HTTPException(501, "Cette plateforme est referencee mais son moteur n'est pas encore integre")
+    if not s.get("cmd"):
+        raise HTTPException(501, "Commande de lancement non configuree")
+    if not engine_binary(s):
+        raise HTTPException(503, f"Moteur non installe : {s['cmd'][0]}. Lance scripts/install-engines.sh")
     if s["kind"] == "vm" and not has_kvm():
         raise HTTPException(409, "KVM indisponible sur cette machine")
     unl = unlimited(u)
