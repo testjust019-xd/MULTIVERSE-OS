@@ -7,7 +7,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN pip3 install --no-cache-dir fastapi "uvicorn[standard]" evdev
 WORKDIR /app
 COPY . /app
-# Moteurs : lancer scripts/install-engines.sh (apres avoir rempli engines/sources.env).
+# Installe les moteurs disponibles et affiche ceux qui restent a configurer.
+RUN bash scripts/install-engines.sh && rm -rf /var/lib/apt/lists/*
 EXPOSE 8000
 # Manette virtuelle : lancer avec --device /dev/uinput (ou --privileged)
 CMD ["uvicorn", "agent.main:app", "--host", "0.0.0.0", "--port", "8000"]
