@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MULTIVERSE</title>
+<style>
+  :root{--bg:#0b0b14;--card:#161626;--acc:#7c5cff;--tx:#e8e8f4}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif}
+  header{padding:16px;font-weight:700;letter-spacing:.2em}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:16px}
+  .card{background:var(--card);border-radius:12px;padding:14px;cursor:pointer;border:1px solid #2a2a44}
+  .card:hover{border-color:var(--acc)}.card.off{opacity:.4;pointer-events:none}
+  .card small{display:block;opacity:.6;margin-top:6px}
+  #player{display:none;padding:12px}#screen{width:100%;max-height:80vh;object-fit:contain;background:#000;border-radius:8px}
+  button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 16px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>MULTIVERSE</header>
+<div id="grid"></div>
+<div id="player">
+  <img id="screen" alt="ecran">
+  <div><button id="stop">Arreter la session</button></div>
+</div>
+<script>
+let current=null, ws=null, padTimer=null;
+async function load(){
+  const list=await (await fetch('/api/systems')).json();
+  const g=document.getElementById('grid'); g.innerHTML='';
+  list.forEach(s=>{
+    const d=document.createElement('div');
+    d.className='card'+(s.available?'':' off');
+    d.innerHTML=`<b>${s.name}</b><small>${s.engine} · ${s.kind}${s.experimental?' · experimental':''}</small>`;
+    d.onclick=()=>start(s.id); g.appendChild(d);
+  });
+}
+async function start(id){
+  const r=await fetch('/api/sessions/'+id,{method:'POST'});
+  if(!r.ok){alert((await r.json()).detail);return}
+  current=await r.json();
+  document.getElementById('grid').style.display='none';
+  document.getElementById('player').style.display='block';
+  setTimeout(()=>document.getElementById('screen').src=current.stream,1500);
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+current.input);
+  padTimer=setInterval(sendPad,16);
+}
+function sendPad(){
+  const p=[...navigator.getGamepads()].find(Boolean);
+  if(!p||!ws||ws.readyState!==1)return;
+  ws.send(JSON.stringify({type:'pad',buttons:p.buttons.map(b=>b.value),axes:p.axes}));
+}
+addEventListener('keydown',e=>ws&&ws.readyState===1&&ws.send(JSON.stringify({type:'key',down:true,code:e.code})));
+addEventListener('keyup',e=>ws&&ws.readyState===1&&ws.send(JSON.stringify({type:'key',down:false,code:e.code})));
+document.getElementById('stop').onclick=async()=>{
+  clearInterval(padTimer); if(ws)ws.close();
+  await fetch('/api/sessions/'+current.session,{method:'DELETE'});
+  document.getElementById('player').style.display='none';
+  document.getElementById('grid').style.display='grid';
+  document.getElementById('screen').src='';
+};
+load();
+</script>
+</body>
+</html>

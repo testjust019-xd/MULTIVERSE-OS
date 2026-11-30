@@ -1,0 +1,17 @@
+{
+  "_note": "Les commandes sont des gabarits : verifie les flags selon la version installee de chaque moteur. BIOS/firmwares fournis par l'utilisateur dans /data/firmware/<systeme>/.",
+  "systems": {
+    "ps1":  {"name": "PlayStation",   "engine": "duckstation", "kind": "container", "boot_menu": "BIOS PS1 (vrai menu carte memoire/CD)", "cmd": ["duckstation-qt", "-bios", "-fullscreen", "-nogui"], "needs": ["bios"]},
+    "ps2":  {"name": "PlayStation 2", "engine": "pcsx2",       "kind": "container", "boot_menu": "BIOS PS2 (vrai menu, fast boot desactive)", "cmd": ["pcsx2-qt", "-bios", "-fullscreen", "-nogui"], "needs": ["bios"]},
+    "ps3":  {"name": "PlayStation 3", "engine": "rpcs3",       "kind": "container", "boot_menu": "XMB (firmware PS3UPDAT.PUP installe)", "cmd": ["rpcs3"], "needs": ["firmware"]},
+    "gc":   {"name": "GameCube",      "engine": "dolphin",     "kind": "container", "boot_menu": "IPL GameCube (BIOS fourni)", "cmd": ["dolphin-emu", "--exec-nogui"], "needs": ["bios"]},
+    "wii":  {"name": "Wii",           "engine": "dolphin",     "kind": "container", "boot_menu": "Wii Menu (NAND fournie)", "cmd": ["dolphin-emu"], "needs": ["nand"]},
+    "xbox": {"name": "Xbox",          "engine": "xemu",        "kind": "container", "boot_menu": "Dashboard Xbox (BIOS + disque HDD fournis)", "cmd": ["xemu", "-full-screen"], "needs": ["bios", "hdd"]},
+    "x360": {"name": "Xbox 360",      "engine": "xenia",       "kind": "container", "boot_menu": "aucun vrai dashboard (jeux directs)", "cmd": ["xenia"], "needs": [], "experimental": true},
+    "switch": {"name": "Nintendo Switch", "engine": "a-definir", "kind": "container", "boot_menu": "variable selon le moteur", "cmd": [], "needs": ["firmware", "keys"], "experimental": true},
+    "android": {"name": "Android",    "engine": "waydroid",    "kind": "container", "boot_menu": "Android complet", "cmd": ["waydroid", "show-full-ui"], "needs": []},
+    "wine": {"name": "Jeux Windows (Wine/Proton)", "engine": "wine", "kind": "container", "boot_menu": "bureau ou jeu direct", "cmd": ["wine", "explorer"], "needs": []},
+    "win": {"name": "Windows 7 a 11 (VM)", "engine": "qemu-kvm", "kind": "vm", "boot_menu": "vrai Windows", "cmd": ["qemu-system-x86_64", "-enable-kvm", "-m", "8G", "-smp", "4"], "needs": ["iso", "kvm"]},
+    "linux": {"name": "Linux (VM)",   "engine": "qemu-kvm",    "kind": "vm", "boot_menu": "vrai Linux", "cmd": ["qemu-system-x86_64", "-enable-kvm", "-m", "4G", "-smp", "2"], "needs": ["iso", "kvm"]}
+  }
+}
