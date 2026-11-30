@@ -34,6 +34,51 @@
   #player{padding:12px}#screen{width:100%;max-height:78vh;object-fit:contain;background:#000;border-radius:8px;display:block}
   #timer{font-variant-numeric:tabular-nums}
   #notice,.notice{background:var(--warn);color:#000;padding:8px 14px;border-radius:8px;margin-bottom:10px}
+
+  /* MULTIVERSE Platform Hub */
+  body{background:radial-gradient(ellipse at 78% -12%,#30206a 0,transparent 38%),linear-gradient(145deg,#070914,#0b1022 58%,#090817);font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+  header{position:sticky;top:0;z-index:5;background:#080b18eF;backdrop-filter:blur(18px);border-bottom:1px solid #34316b;padding:16px clamp(16px,3vw,38px)}
+  header h1{font-size:1.25rem;letter-spacing:.32em;background:linear-gradient(90deg,#fff,#9d8cff 65%,#52d7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  main{max-width:1440px;padding:clamp(16px,3vw,34px)}
+  #notice{background:#3b2b13;color:#ffe1a6;border:1px solid #946a2d}
+  .hub-intro{padding:26px 4px 22px;display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap}
+  .hub-kicker{color:#8c7cff;text-transform:uppercase;letter-spacing:.2em;font-size:.72rem;font-weight:800}
+  .hub-intro h2{font-size:clamp(1.65rem,4vw,2.7rem);margin:8px 0 6px;letter-spacing:-.04em}
+  .hub-intro p{color:#a8acc9;margin:0;max-width:620px;line-height:1.6}
+  .hub-live{border:1px solid #285e60;background:#102a31;color:#79f0c4;padding:9px 13px;border-radius:999px;font-size:.8rem}
+  #filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 18px}
+  #filters button{background:#11172b;border:1px solid #2b3457;color:#c9cbea;border-radius:999px;padding:9px 15px;font-size:.84rem}
+  #filters button.active{background:linear-gradient(110deg,#652cf4,#3458dc);border-color:#9885ff;box-shadow:0 0 22px #7049ff55;color:white}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:13px}
+  .card{position:relative;min-height:142px;overflow:hidden;background:linear-gradient(145deg,#171b35,#101426);border:1px solid #30375f;border-radius:17px;padding:17px;transition:transform .18s,border-color .18s,box-shadow .18s;cursor:pointer}
+  .card:before{content:"";position:absolute;width:130px;height:130px;border-radius:50%;right:-58px;top:-62px;background:#7452ff20;filter:blur(5px)}
+  .card:hover,.card.selected{transform:translateY(-3px);border-color:#8873ff;box-shadow:0 10px 30px #5133bf2a}
+  .card.off{opacity:.72;pointer-events:auto}
+  .card b{display:block;font-size:1rem;position:relative}
+  .card small{display:block;color:#a9b0d0;margin-top:8px;position:relative}
+  .card .sys-state{display:inline-flex;margin-top:13px;padding:4px 9px;border-radius:999px;font-size:.7rem;border:1px solid #3b466d;background:#19233d;color:#c6d2ff}
+  .card .sys-state.ready{border-color:#176c59;background:#102c2b;color:#72f0c3}
+  .card .sys-state.experimental{border-color:#8b622a;background:#302416;color:#ffd18a}
+  .card .sys-state.blocked{border-color:#784050;background:#301b2a;color:#ffb1c0}
+  .card .sys-family{font-size:.68rem;color:#8c7cff;text-transform:uppercase;letter-spacing:.12em;margin-bottom:12px}
+  #platform-detail{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.8fr);gap:14px;margin-top:18px}
+  .detail-panel{background:linear-gradient(145deg,#151a32,#0d1224);border:1px solid #343b68;border-radius:18px;padding:20px;min-width:0}
+  .detail-panel h2{font-size:1.25rem;margin:0 0 6px}
+  .detail-sub{color:#aab1d0;font-size:.86rem;margin-bottom:18px}
+  .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .detail-stat{padding:12px;background:#0a1020;border:1px solid #252d50;border-radius:12px;min-width:0}
+  .detail-stat small{display:block;color:#8993b8;margin-bottom:5px}
+  .detail-stat strong{font-size:.9rem;overflow-wrap:anywhere}
+  .detail-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+  .detail-actions button{background:linear-gradient(110deg,#6837ef,#385ce4);box-shadow:0 5px 20px #5535d544}
+  .detail-actions button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .detail-actions button.ghost{background:#121a31;border:1px solid #3b456d;box-shadow:none}
+  .detail-note{font-size:.82rem;color:#aab1d0;line-height:1.55;margin-top:14px}
+  .hub-section{background:#10162a;border:1px solid #293254;border-radius:16px;padding:17px;margin-top:16px}
+  section.hub-section{background:#10162a}
+  @media(max-width:760px){#platform-detail{grid-template-columns:1fr}.hub-intro{align-items:flex-start}.detail-grid{grid-template-columns:1fr 1fr}}
+  @media(max-width:420px){.detail-grid{grid-template-columns:1fr}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:13px;min-height:130px}}
+
 </style>
 </head>
 <body>
@@ -61,7 +106,20 @@
   </header>
   <main>
     <div id="notice" class="hidden"></div>
+    <div class="hub-intro">
+      <div><div class="hub-kicker">MULTIVERSE / PLATFORM HUB</div><h2>Choisis ton univers.</h2><p>Explore les plateformes, vérifie les moteurs disponibles et prépare tes fichiers système avant de lancer une session.</p></div>
+      <div class="hub-live">● Catalogue synchronisé avec le serveur</div>
+    </div>
+    <nav id="filters" aria-label="Filtrer les plateformes">
+      <button class="active" data-family="all">Toutes</button>
+      <button data-family="sony">PlayStation</button>
+      <button data-family="microsoft">Xbox</button>
+      <button data-family="nintendo">Nintendo</button>
+      <button data-family="pc">PC</button>
+      <button data-family="mobile">Android</button>
+    </nav>
     <div id="grid"></div>
+    <div id="platform-detail"></div>
 
     <section id="files" class="hidden">
       <h2>Mes fichiers privés (BIOS, firmware, ISO)</h2>
@@ -97,6 +155,7 @@ const $=id=>document.getElementById(id);
 const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);kids.forEach(k=>e.append(k));return e};
 const fmt=s=>s==null?'illimité':`${Math.floor(s/3600)?Math.floor(s/3600)+'h ':''}${String(Math.floor(s%3600/60)).padStart(2,'0')}min`;
 let ME=null, current=null, ws=null, infoTimer=null, lastPad='';
+let SYSTEMS=[], FILTER='all', SELECTED=null;
 const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
 
 async function api(path,opts={}){
@@ -136,18 +195,70 @@ async function boot(){
   $('quota').textContent=ME.limits?`Aujourd'hui : ${Math.round(ME.used_today_s/60)} / ${ME.limits.daily_min} min`:'';
   await loadSystems();
 }
-async function loadSystems(){
-  const list=await api('/api/systems');
-  const g=$('grid');g.replaceChildren();
-  const sel=$('fsys');sel.replaceChildren();
-  list.forEach(s=>{
-    const c=el('div',{className:'card'+(s.available?'':' off')},el('b',{textContent:s.name}),
-      el('small',{textContent:`${s.engine} · ${s.kind}${s.experimental?' · expérimental':''}`}));
-    if(s.missing&&s.missing.length)c.append(el('small',{className:'warn',textContent:'BIOS / firmware à envoyer'}));
-    c.onclick=()=>start(s);g.append(c);
-    if(s.needs.length)sel.append(el('option',{value:s.id,textContent:s.name}));
-  });
+const familyNames={sony:'PlayStation',microsoft:'Xbox',nintendo:'Nintendo',pc:'PC',mobile:'Android'};
+const statusNames={stable:'Stable',available:'Référencé',variable:'Variable',experimental:'Expérimental',very_experimental:'Très expérimental'};
+function systemState(s){
+  if(s.available)return {label:s.engine_installed===false?'Moteur détecté comme absent':'Prêt à lancer',kind:'ready'};
+  if(s.catalog_only||s.status==='very_experimental')return {label:'Catalogue / expérimental',kind:'blocked'};
+  if(s.engine_installed===false)return {label:'Moteur non installé',kind:'experimental'};
+  return {label:statusNames[s.status]||'À configurer',kind:'experimental'};
 }
+function renderDetail(s){
+  const box=$('platform-detail');box.replaceChildren();
+  if(!s){box.append(el('div',{className:'detail-panel',style:'grid-column:1/-1'},el('h2',{textContent:'Sélectionne une plateforme'}),el('p',{className:'detail-note',textContent:'Choisis une carte pour voir son moteur, sa compatibilité et les éléments nécessaires.'})));return}
+  const state=systemState(s), needs=(s.needs||[]).join(', ')||'Aucun fichier système indiqué';
+  const left=el('div',{className:'detail-panel'},
+    el('div',{className:'hub-kicker',textContent:familyNames[s.family]||s.family||'Plateforme'}),
+    el('h2',{textContent:s.name}),
+    el('div',{className:'detail-sub',textContent:(s.engine||'Moteur non défini')+' · '+(s.kind==='vm'?'Machine virtuelle':'Émulation')}),
+    el('div',{className:'detail-grid'},
+      el('div',{className:'detail-stat'},el('small',{textContent:'Maturité'}),el('strong',{textContent:statusNames[s.status]||s.status||'Non renseignée'})),
+      el('div',{className:'detail-stat'},el('small',{textContent:'État serveur'}),el('strong',{textContent:state.label})),
+      el('div',{className:'detail-stat'},el('small',{textContent:'Éléments requis'}),el('strong',{textContent:needs})),
+      el('div',{className:'detail-stat'},el('small',{textContent:'Type de session'}),el('strong',{textContent:s.kind==='vm'?'VM':'Environnement isolé à vérifier'}))
+    ),
+    el('p',{className:'detail-note',textContent:s.availability_reason||'La disponibilité dépend du moteur installé sur le serveur et des fichiers système fournis légalement par l’utilisateur.'})
+  );
+  const launch=el('button',{textContent:'Lancer une session',disabled:!s.available});
+  launch.onclick=()=>start(s);
+  const files=el('button',{className:'ghost',textContent:'Gérer mes fichiers système'});
+  files.onclick=()=>{$('files').classList.remove('hidden');$('fsys').value=s.id;listFiles();$('files').scrollIntoView({behavior:'smooth',block:'start'})};
+  const right=el('div',{className:'detail-panel'},
+    el('div',{className:'hub-kicker',textContent:'INSTALLATION & CONFIGURATION'}),
+    el('h2',{textContent:s.engine_installed===false?'Moteur à installer':'Préparation de la plateforme'}),
+    el('p',{className:'detail-note',textContent:s.catalog_only?'Cette plateforme est référencée à titre informatif. Son moteur ne peut pas être lancé depuis cette version.':s.engine_installed===false?'Le moteur doit être installé sur l’instance serveur par l’administrateur. Cette interface ne déclenche pas encore une installation serveur.':'Le moteur est présent ou configuré. Ajoute les fichiers système requis si nécessaire, puis lance une session.'})
+  );
+  const actions=el('div',{className:'detail-actions'});actions.append(launch,files);right.append(actions);
+  box.append(left,right);
+}
+function renderSystems(){
+  const g=$('grid');g.replaceChildren();
+  const list=SYSTEMS.filter(s=>FILTER==='all'||s.family===FILTER);
+  list.forEach(s=>{
+    const state=systemState(s);
+    const c=el('div',{className:'card'+(s.id===SELECTED?' selected':'')}, 
+      el('div',{className:'sys-family',textContent:familyNames[s.family]||s.family||'Plateforme'}),
+      el('b',{textContent:s.name}),
+      el('small',{textContent:(s.engine||'Moteur à définir')+' · '+(s.kind==='vm'?'VM':'Plateforme')}),
+      el('span',{className:'sys-state '+state.kind,textContent:state.label}));
+    c.onclick=()=>{SELECTED=s.id;renderSystems();renderDetail(s)};
+    g.append(c);
+  });
+  if(!list.length)g.append(el('p',{className:'mut',textContent:'Aucune plateforme dans cette catégorie.'}));
+}
+async function loadSystems(){
+  SYSTEMS=await api('/api/systems');
+  const sel=$('fsys');sel.replaceChildren();
+  SYSTEMS.filter(s=>(s.needs||[]).length).forEach(s=>sel.append(el('option',{value:s.id,textContent:s.name})));
+  if(!SELECTED||!SYSTEMS.some(s=>s.id===SELECTED))SELECTED=SYSTEMS[0]?.id||null;
+  renderSystems();renderDetail(SYSTEMS.find(s=>s.id===SELECTED));
+}
+$('filters').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-family]');if(!b)return;
+  FILTER=b.dataset.family;
+  $('filters').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
+  renderSystems();
+});
 
 /* ---------- fichiers privés ---------- */
 $('filesBtn').onclick=()=>{$('files').classList.toggle('hidden');listFiles()};
