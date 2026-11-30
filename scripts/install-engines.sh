@@ -14,7 +14,7 @@ apt-get update
 apt-get install -y --no-install-recommends \
   xdotool xvfb ffmpeg pulseaudio x11-utils curl ca-certificates \
   mesa-vulkan-drivers libvulkan1 libfuse2 qemu-system-x86 qemu-utils \
-  wine64 dolphin-emu retroarch
+  wine64
 
 # Les moteurs facultatifs sont installes seulement si le paquet existe dans les depots actifs.
 install_optional_package() {
@@ -28,7 +28,7 @@ install_optional_package() {
 }
 
 echo "== Moteurs facultatifs =="
-for package in pcsx2 rpcs3 xemu ppsspp; do
+for package in dolphin-emu retroarch pcsx2 rpcs3 xemu ppsspp; do
   install_optional_package "$package"
 done
 
