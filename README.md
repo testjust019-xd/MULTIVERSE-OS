@@ -10,6 +10,22 @@ Windows 7 a 11, Linux, Android, PlayStation, Xbox, Nintendo : chaque environneme
 - **Agent hote** : lance le moteur dans un ecran virtuel (Xvfb), diffuse en MJPEG, recoit manette/clavier par WebSocket.
 - Rien n'est embarque : ni BIOS, ni firmware, ni ISO, ni jeux.
 
+## Catalogue des consoles
+
+Le catalogue central est defini dans `engines/catalog.json`. Il regroupe les familles suivantes :
+
+| Famille | Plateformes |
+|---|---|
+| Sony | PS1, PS2, PS3, PS4, PS5, PSP, PS Vita |
+| Microsoft Xbox | Xbox, Xbox 360, Xbox One, Xbox Series X/S |
+| Nintendo | NES, SNES, N64, Game Boy, GBA, DS, 3DS, GameCube, Wii, Wii U, Switch, Switch 2 |
+
+Les champs `status` indiquent la maturite generale : `stable`, `variable`, `available`, `experimental` ou `very_experimental`. Ils ne garantissent jamais la compatibilite de chaque jeu.
+
+**Important :** une entree avec `catalog_only: true` est referencee dans le catalogue mais n'est pas encore executable par l'agent. Les commandes et l'installation de ces moteurs seront integrees et testees progressivement. La Nintendo Switch est referencee comme support disponible, avec compatibilite variable selon le moteur et le jeu. PS5, Xbox One/Series et Switch 2 restent des entrees de recherche/compatibilite experimentale, pas des promesses de jeu fonctionnel.
+
+Aucun BIOS, firmware, jeu, cle ou image proprietaire n'est fourni par MULTIVERSE. L'utilisateur doit fournir ses propres fichiers obtenus legalement.
+
 ## Deux modes
 | | `selfhost` (defaut) | `public` |
 |---|---|---|
