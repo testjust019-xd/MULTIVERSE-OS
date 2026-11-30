@@ -79,6 +79,145 @@
   @media(max-width:760px){#platform-detail{grid-template-columns:1fr}.hub-intro{align-items:flex-start}.detail-grid{grid-template-columns:1fr 1fr}}
   @media(max-width:420px){.detail-grid{grid-template-columns:1fr}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:13px;min-height:130px}}
 
+
+  /* UI/UX Pro Max direction: immersive gaming workspace */
+  :root{
+    color-scheme:dark;
+    --bg:#080b14;--surface:#0e1422;--surface-2:#121b2d;--surface-3:#17243a;
+    --line:#25334b;--line-strong:#344865;--text:#f3f6ff;--muted:#9aa9bf;
+    --primary:#8065ff;--primary-2:#5d7cff;--cyan:#55d9ef;--success:#4de0b2;
+    --warning:#ffca75;--danger:#ff8296;--radius:18px;
+  }
+  html{scroll-behavior:smooth}
+  body{background:radial-gradient(ellipse at 75% -15%,#29225d 0,transparent 34%),radial-gradient(ellipse at 100% 55%,#102c40 0,transparent 35%),#080b14;color:var(--text);font-family:Inter,"DM Sans",ui-sans-serif,system-ui,sans-serif;line-height:1.5}
+  button,input,select{font:inherit}
+  button,a,input,select{ -webkit-tap-highlight-color:transparent}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+  #app{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
+  .sidebar{position:sticky;top:0;height:100vh;padding:26px 18px 18px;background:linear-gradient(180deg,#0d1422f5,#0a101cf5);border-right:1px solid #24324a;display:flex;flex-direction:column;z-index:8}
+  .brand-mark{display:flex;align-items:center;gap:12px;text-decoration:none;color:#f5f7ff;font-weight:900;letter-spacing:.16em;font-size:.88rem;padding:5px 8px 34px}
+  .brand-mark small{display:block;color:#7f91ad;font-size:.58rem;letter-spacing:.22em;font-weight:700;margin-top:3px}
+  .brand-orb{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:linear-gradient(140deg,#8566ff,#43c8ee);color:white;font-size:1.25rem;box-shadow:0 8px 28px #7357ff55}
+  .side-label{font-size:.65rem;color:#71839e;letter-spacing:.18em;font-weight:800;padding:0 12px 10px}
+  .side-nav{display:grid;gap:7px}
+  .side-link{min-height:46px;padding:0 13px;display:flex;align-items:center;gap:12px;border-radius:12px;border:1px solid transparent;background:transparent;color:#aebbd0;text-decoration:none;text-align:left;font-size:.88rem;cursor:pointer}
+  .side-link:hover{background:#17243a;color:white;border-color:#293d5a}
+  .side-link.active{background:linear-gradient(100deg,#6d55e92b,#367bd51a);border-color:#6559bd;color:#fff;box-shadow:inset 3px 0 #8c79ff}
+  .nav-icon{width:22px;text-align:center;font-size:1.1rem;color:#9b8aff}
+  .sidebar-bottom{margin-top:auto;display:grid;gap:16px}
+  .server-card{display:flex;gap:10px;align-items:center;padding:13px;background:#111c2c;border:1px solid #263952;border-radius:13px;font-size:.72rem}
+  .server-card small,.side-user small{display:block;color:#8192ab;font-size:.67rem;margin-top:2px}
+  .server-dot{width:9px;height:9px;border-radius:50%;background:#45d7a7;box-shadow:0 0 0 5px #45d7a71c}
+  .side-user{border-top:1px solid #26334a;padding:16px 3px 0;display:flex;align-items:center;gap:10px;font-size:.78rem}
+  .user-avatar{display:grid;place-items:center;width:35px;height:35px;border-radius:11px;background:#29345b;color:#c8c4ff;font-weight:800}
+  .app-content{min-width:0}
+  header{position:sticky;top:0;min-height:72px;padding:12px clamp(18px,3vw,42px);background:#0b111eeF;border-bottom:1px solid #24324a;backdrop-filter:blur(18px);display:flex;align-items:center;justify-content:space-between;gap:16px;z-index:7}
+  header h1{display:none}
+  .header-context{display:flex;flex-direction:column;line-height:1.3}
+  .header-eyebrow{font-size:.62rem;color:#8294b0;letter-spacing:.18em;font-weight:800}
+  .header-context b{font-size:.95rem;letter-spacing:.01em}
+  .header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .header-actions .mut{font-size:.75rem}
+  main{max-width:1600px;margin:0 auto;padding:clamp(20px,3.3vw,46px)}
+  .hub-intro{position:relative;overflow:hidden;min-height:230px;padding:clamp(24px,4vw,48px);border:1px solid #3b4772;border-radius:24px;background:linear-gradient(112deg,#191b39 0%,#171b35 48%,#102b40 100%);box-shadow:0 22px 70px #0003;align-items:center}
+  .hub-intro:after{content:"";position:absolute;right:7%;top:50%;width:240px;height:240px;transform:translateY(-50%);border-radius:50%;border:1px solid #9b8aff45;box-shadow:0 0 0 25px #9b8aff0b,0 0 0 55px #55d9ef0a,0 0 70px #7357ff22;pointer-events:none}
+  .hub-intro>div:first-child{position:relative;z-index:1;max-width:680px}
+  .hub-kicker{color:#a89aff;font-size:.68rem;letter-spacing:.22em;font-weight:800}
+  .hub-intro h2{font-size:clamp(2rem,4vw,3.25rem);letter-spacing:-.055em;line-height:1.08;margin:12px 0}
+  .hub-intro p{font-size:.94rem;color:#bac6dc;max-width:570px;line-height:1.7}
+  .hub-live{position:relative;z-index:1;background:#0d302f;border:1px solid #2a786e;color:#76ebc8;padding:10px 14px;border-radius:999px;font-size:.74rem;font-weight:700}
+  .hub-live:before{content:"";display:inline-block;width:7px;height:7px;background:#4de0b2;border-radius:50%;margin-right:8px;box-shadow:0 0 10px #4de0b2}
+  .hub-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:30px 0 14px;flex-wrap:wrap}
+  .hub-toolbar h3{font-size:1.08rem;margin:0}
+  .hub-toolbar p{margin:3px 0 0;color:#8293ac;font-size:.78rem}
+  .search-wrap{position:relative;min-width:min(100%,280px)}
+  .search-wrap input{width:100%;min-height:44px;padding:0 14px 0 40px;background:#101a2a;border:1px solid #2c3b56;border-radius:12px;color:#fff}
+  .search-wrap:before{content:"⌕";position:absolute;left:14px;top:7px;color:#92a2bb;font-size:1.4rem}
+  #filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 20px}
+  #filters button{min-height:42px;padding:8px 15px;background:#111a2a;border:1px solid #293952;color:#b8c5d9;border-radius:999px;font-size:.78rem;transition:background .18s,border-color .18s,color .18s}
+  #filters button:hover{border-color:#6b69bd;color:white}
+  #filters button.active{background:linear-gradient(110deg,#7458f4,#3978d9);border-color:#9a8bff;color:white;box-shadow:0 7px 22px #6047d444}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(218px,1fr));gap:15px}
+  .card{appearance:none;text-align:left;color:var(--text);font:inherit;position:relative;min-height:210px;overflow:hidden;padding:0;background:linear-gradient(145deg,#141e31,#101827 70%);border:1px solid #293a54;border-radius:18px;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s}
+  .card:hover,.card.selected{transform:translateY(-3px);border-color:#8577ed;box-shadow:0 14px 35px #0004,0 0 0 1px #8577ed2b}
+  .card.off{opacity:1}
+  .card .sys-family{position:relative;z-index:1;margin:15px 16px 0;font-size:.64rem;color:#9c91ff;text-transform:uppercase;letter-spacing:.16em;font-weight:800}
+  .system-art{height:93px;margin:7px 14px 0;border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 48%,var(--art-glow,#6f5bff44),transparent 55%),linear-gradient(120deg,#202d4a,#172139)}
+  .system-art:before,.system-art:after{content:"";position:absolute;border:1px solid #ffffff20;border-radius:50%;width:105px;height:105px;transform:rotate(-28deg) scaleX(1.6)}
+  .system-art:after{width:65px;height:65px;transform:rotate(35deg) scaleX(1.7);border-color:#ffffff28}
+  .system-glyph{position:relative;z-index:1;font-size:2.25rem;letter-spacing:-.08em;font-weight:900;color:#fff;text-shadow:0 5px 22px #0008}
+  .card-copy{padding:12px 16px 15px}
+  .card b{font-size:.94rem;display:block}
+  .card small{font-size:.72rem;color:#91a1b9;margin-top:4px}
+  .card .sys-state{display:inline-flex;margin-top:10px;padding:4px 9px;border-radius:999px;font-size:.65rem;border:1px solid #3b466d;background:#19233d;color:#c6d2ff}
+  .card .sys-state.ready{border-color:#176c59;background:#102c2b;color:#72f0c3}
+  .card .sys-state.experimental{border-color:#8b622a;background:#302416;color:#ffd18a}
+  .card .sys-state.blocked{border-color:#784050;background:#301b2a;color:#ffb1c0}
+  #platform-detail{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,.8fr);gap:15px;margin-top:20px;scroll-margin-top:90px}
+  .detail-panel{background:linear-gradient(145deg,#121d30,#0e1726);border:1px solid #2b3c58;border-radius:18px;padding:22px;min-width:0}
+  .detail-panel h2{font-size:1.25rem;margin:5px 0}
+  .detail-sub{color:#9baec7;font-size:.82rem;margin-bottom:18px}
+  .detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .detail-stat{padding:13px;background:#0b1422;border:1px solid #26364e;border-radius:12px}
+  .detail-stat small{font-size:.68rem;color:#8fa0b8}
+  .detail-stat strong{display:block;font-size:.82rem;margin-top:4px}
+  .detail-actions button{min-height:46px;border-radius:11px;background:linear-gradient(110deg,#7659f4,#3975dd);box-shadow:0 6px 18px #5c4bd333}
+  .detail-actions button.ghost{background:#142238;border:1px solid #354968;box-shadow:none}
+  .detail-actions button:disabled{opacity:.42}
+  .detail-note{font-size:.8rem;color:#9aabc2;line-height:1.65}
+  .hub-section,section{background:#101a2a;border:1px solid #293952;border-radius:16px;padding:18px;margin-top:18px}
+  section h2{font-size:1rem}
+  input,select{min-height:42px}
+  button{min-height:42px;border-radius:10px}
+  button.ghost{background:#142238;border:1px solid #344762;color:#dce7f7}
+  #player{padding:18px;max-width:1500px;margin:auto}
+  #screen{border:1px solid #34435b;border-radius:14px}
+  @media(max-width:900px){
+    #app{grid-template-columns:78px minmax(0,1fr)}
+    .sidebar{padding:22px 10px}
+    .brand-mark{justify-content:center;padding:4px 0 30px}
+    .brand-mark>span:last-child,.side-label,.side-link:not(.active){font-size:0}
+    .brand-mark small,.server-card span:last-child,.side-user span:last-child{display:none}
+    .side-link{justify-content:center;padding:0}
+    .nav-icon{font-size:1.2rem}
+    .server-card{justify-content:center;padding:12px 5px}
+    .side-user{justify-content:center}
+    .header-context{display:none}
+    #platform-detail{grid-template-columns:1fr}
+  }
+  @media(max-width:600px){
+    #app{display:block;padding-bottom:68px}
+    .sidebar{position:fixed;top:auto;bottom:0;left:0;right:0;width:100%;height:66px;padding:6px 12px;background:#0b1423f5;border-right:0;border-top:1px solid #2a3b55}
+    .brand-mark,.side-label,.sidebar-bottom{display:none}
+    .side-nav{display:flex;justify-content:space-around;align-items:center;height:100%}
+    .side-link{min-height:48px;min-width:48px;flex-direction:column;gap:0;padding:5px 12px;font-size:.62rem}
+    .side-link:not(.active){font-size:.62rem}
+    .nav-icon{font-size:1.1rem}
+    header{position:relative;padding:12px 15px;min-height:64px}
+    .header-actions{gap:6px}
+    .header-actions .mut{font-size:.68rem}
+    .header-actions button{font-size:.72rem;padding:7px 9px}
+    main{padding:16px 13px 30px}
+    .hub-intro{min-height:0;padding:24px 20px;border-radius:19px}
+    .hub-intro:after{right:-85px;opacity:.55}
+    .hub-intro h2{font-size:2rem}
+    .hub-live{font-size:.66rem}
+    .hub-toolbar{align-items:stretch}
+    .search-wrap{width:100%}
+    #grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .card{min-height:184px;border-radius:15px}
+    .system-art{height:72px;margin:7px 9px 0}
+    .card .sys-family{margin:12px 10px 0;font-size:.56rem}
+    .card-copy{padding:10px}
+    .card b{font-size:.8rem}
+    .card small{font-size:.65rem}
+    .card .sys-state{font-size:.58rem;padding:3px 7px}
+    .detail-panel{padding:17px}
+    .detail-grid{grid-template-columns:1fr 1fr}
+  }
+  @media(max-width:360px){#grid{grid-template-columns:1fr}.card{min-height:175px}.system-art{height:82px}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
 </style>
 </head>
 <body>
@@ -96,19 +235,39 @@
 </div>
 
 <div id="app" class="hidden">
+  <aside class="sidebar" aria-label="Navigation principale">
+    <a class="brand-mark" href="#" aria-label="MULTIVERSE accueil"><span class="brand-orb">M</span><span>MULTIVERSE<small>GAMING CLOUD</small></span></a>
+    <div class="side-label">ESPACE</div>
+    <nav class="side-nav">
+      <a href="#platforms" class="side-link active" data-view="platforms"><span class="nav-icon">▦</span>Plateformes</a>
+      <button type="button" class="side-link" id="sideFiles"><span class="nav-icon">▤</span>Mes fichiers</button>
+      <button type="button" class="side-link hidden" id="sideAdmin"><span class="nav-icon">⌘</span>Administration</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="server-card"><span class="server-dot"></span><span><b>Serveur MULTIVERSE</b><small>État du catalogue</small></span></div>
+      <div class="side-user"><span class="user-avatar">MV</span><span><b id="sideWho">Invité</b><small id="sideTier">Compte</small></span></div>
+    </div>
+  </aside>
+  <div class="app-content">
   <header>
-    <h1>MULTIVERSE</h1>
-    <span id="who" class="mut"></span><span id="tier" class="badge"></span>
-    <span id="quota" class="mut"></span>
-    <button class="ghost" id="filesBtn">Mes fichiers</button>
-    <button class="ghost hidden" id="adminBtn">Admin</button>
-    <button class="ghost hidden" id="logoutBtn">Déconnexion</button>
+    <div class="header-context"><span class="header-eyebrow">WORKSPACE</span><b>Platform Hub</b></div>
+    <div class="header-actions">
+      <span id="who" class="mut"></span><span id="tier" class="badge"></span>
+      <span id="quota" class="mut"></span>
+      <button class="ghost" id="filesBtn">Mes fichiers</button>
+      <button class="ghost hidden" id="adminBtn">Admin</button>
+      <button class="ghost hidden" id="logoutBtn">Déconnexion</button>
+    </div>
   </header>
-  <main>
+  <main id="platforms">
     <div id="notice" class="hidden"></div>
     <div class="hub-intro">
       <div><div class="hub-kicker">MULTIVERSE / PLATFORM HUB</div><h2>Choisis ton univers.</h2><p>Explore les plateformes, vérifie les moteurs disponibles et prépare tes fichiers système avant de lancer une session.</p></div>
       <div class="hub-live">● Catalogue synchronisé avec le serveur</div>
+    </div>
+    <div class="hub-toolbar">
+      <div><h3>Bibliothèque de plateformes</h3><p id="catalog-count">Explore les systèmes disponibles dans ton espace.</p></div>
+      <label class="search-wrap"><input id="systemSearch" type="search" placeholder="Rechercher une plateforme…" aria-label="Rechercher une plateforme"></label>
     </div>
     <nav id="filters" aria-label="Filtrer les plateformes">
       <button class="active" data-family="all">Toutes</button>
@@ -140,6 +299,7 @@
       <table id="slist"></table>
     </section>
   </main>
+  </div>
 </div>
 
 <div id="player" class="hidden">
@@ -187,6 +347,7 @@ async function boot(){
   $('auth').classList.add('hidden');$('app').classList.remove('hidden');
   const pub=ME.mode==='public';
   $('who').textContent=pub?ME.user.username:'';
+  syncIdentity();
   $('tier').textContent=pub?(ME.user.role==='admin'?'admin':ME.user.tier):'';
   $('tier').className='badge '+(ME.user.tier==='premium'?'premium':'');
   $('tier').classList.toggle('hidden',!pub);
@@ -196,6 +357,13 @@ async function boot(){
   await loadSystems();
 }
 const familyNames={sony:'PlayStation',microsoft:'Xbox',nintendo:'Nintendo',pc:'PC',mobile:'Android'};
+const familyGlyphs={sony:'PS',microsoft:'X',nintendo:'N',pc:'PC',mobile:'A'};
+const familyGlow={sony:'#6658ff66',microsoft:'#39c66c55',nintendo:'#e94c6e55',pc:'#55b9ef55',mobile:'#a26aff55'};
+function syncIdentity(){
+  $('sideWho').textContent=ME?.user?.username||'Invité';
+  $('sideTier').textContent=ME?.user?.tier||'Compte';
+  $('sideAdmin').classList.toggle('hidden',ME?.user?.role!=='admin');
+}
 const statusNames={stable:'Stable',available:'Référencé',variable:'Variable',experimental:'Expérimental',very_experimental:'Très expérimental'};
 function systemState(s){
   if(s.available)return {label:s.engine_installed===false?'Moteur détecté comme absent':'Prêt à lancer',kind:'ready'};
@@ -234,14 +402,19 @@ function renderDetail(s){
 function renderSystems(){
   const g=$('grid');g.replaceChildren();
   const list=SYSTEMS.filter(s=>FILTER==='all'||s.family===FILTER);
-  list.forEach(s=>{
+  const q=($('systemSearch')?.value||'').trim().toLocaleLowerCase();
+  const filtered=list.filter(s=>(s.name+' '+(s.engine||'')+' '+(familyNames[s.family]||'')).toLocaleLowerCase().includes(q));
+  $('catalog-count').textContent=filtered.length+' plateforme'+(filtered.length>1?'s':'')+' dans cette vue';
+  filtered.forEach(s=>{
     const state=systemState(s);
-    const c=el('div',{className:'card'+(s.id===SELECTED?' selected':'')}, 
-      el('div',{className:'sys-family',textContent:familyNames[s.family]||s.family||'Plateforme'}),
-      el('b',{textContent:s.name}),
+    const c=el('button',{type:'button',className:'card'+(s.id===SELECTED?' selected':''),'aria-pressed':String(s.id===SELECTED)});
+    const art=el('div',{className:'system-art',style:'--art-glow:'+(familyGlow[s.family]||'#8065ff44')});
+    art.append(el('span',{className:'system-glyph',textContent:familyGlyphs[s.family]||'MV','aria-hidden':'true'}));
+    c.append(el('div',{className:'sys-family',textContent:familyNames[s.family]||s.family||'Plateforme'}),art,
+      el('div',{className:'card-copy'},el('b',{textContent:s.name}),
       el('small',{textContent:(s.engine||'Moteur à définir')+' · '+(s.kind==='vm'?'VM':'Plateforme')}),
-      el('span',{className:'sys-state '+state.kind,textContent:state.label}));
-    c.onclick=()=>{SELECTED=s.id;renderSystems();renderDetail(s)};
+      el('span',{className:'sys-state '+state.kind,textContent:state.label})));
+    c.onclick=()=>{SELECTED=s.id;renderSystems();renderDetail(s);$('platform-detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
     g.append(c);
   });
   if(!list.length)g.append(el('p',{className:'mut',textContent:'Aucune plateforme dans cette catégorie.'}));
@@ -253,6 +426,9 @@ async function loadSystems(){
   if(!SELECTED||!SYSTEMS.some(s=>s.id===SELECTED))SELECTED=SYSTEMS[0]?.id||null;
   renderSystems();renderDetail(SYSTEMS.find(s=>s.id===SELECTED));
 }
+$('systemSearch').addEventListener('input',renderSystems);
+$('sideFiles').onclick=()=>$('filesBtn').click();
+$('sideAdmin').onclick=()=>$('adminBtn').click();
 $('filters').addEventListener('click',e=>{
   const b=e.target.closest('button[data-family]');if(!b)return;
   FILTER=b.dataset.family;
