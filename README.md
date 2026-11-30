@@ -29,9 +29,10 @@ docker run --gpus all --device /dev/uinput -p 8000:8000 -v /data:/data multivers
 - Sauvegardes par utilisateur : `/data/users/<user>/<systeme>/` (variable `MV_SAVES` donnee au moteur)
 - Limite de sessions, verification des BIOS/firmwares manquants, `/api/status`
 - Script d'installation des moteurs : `scripts/install-engines.sh` + `engines/sources.env`
+- Profils par moteur (`agent/profiles.py`) : config isolee par utilisateur, BIOS/firmware et saves branches, vrai menu au demarrage, firmware PS3 installe une fois, disque qcow2 par utilisateur pour les VM
 
 ## A faire
-1. Configurer chaque moteur pour utiliser `MV_SAVES` et `MV_FIRMWARE` (profils de config par moteur)
+1. Valider les cles de config de `agent/profiles.py` sur les vraies versions des moteurs (premier test)
 2. WebRTC a la place du MJPEG (latence), encodage GPU (NVENC)
 3. Comptes, authentification, quotas par utilisateur
 4. Telechargement/gestion des moteurs depuis l'interface

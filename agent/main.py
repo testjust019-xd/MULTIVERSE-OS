@@ -11,6 +11,7 @@ try:
 except ImportError:  # evdev absent
     VirtualPad = None
 from .keymap import to_xkey
+from .profiles import prepare
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = json.loads((ROOT / "engines" / "catalog.json").read_text())["systems"]
@@ -93,13 +94,18 @@ def start(system_id: str, user: str = Query("default")):
     xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{RES}x24"])
     audio = start_audio(sid, base_env)
     env = {**base_env, "PULSE_SERVER": audio["server"]}
+    try:  # config du moteur : BIOS/firmware, saves et vrai menu de la console
+        cmd, env = prepare(system_id, saves, DATA / "firmware" / system_id, s["cmd"], env)
+    except Exception as exc:
+        print(f"[multiverse] profil {system_id} non applique: {exc}")
+        cmd = s["cmd"]
     pad = None
     if VirtualPad:  # la manette doit exister AVANT le moteur
         try:
             pad = VirtualPad(f"MULTIVERSE Pad {sid}")
         except Exception as exc:
             print(f"[multiverse] manette virtuelle indisponible: {exc}")
-    engine = subprocess.Popen(s["cmd"], env=env)
+    engine = subprocess.Popen(cmd, env=env)
     sessions[sid] = {"system": system_id, "user": user, "num": num, "display": display,
                      "env": env, "xvfb": xvfb, "audio": audio, "engine": engine, "pad": pad}
     return {"session": sid, "stream": f"/api/sessions/{sid}/stream",
