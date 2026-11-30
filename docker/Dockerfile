@@ -9,4 +9,5 @@ WORKDIR /app
 COPY . /app
 # Les moteurs (pcsx2, duckstation, rpcs3, dolphin, xemu...) s'installent via AppImage/paquets dans /opt et /usr/local/bin.
 EXPOSE 8000
+# Manette virtuelle : lancer avec --device /dev/uinput (ou --privileged)
 CMD ["uvicorn", "agent.main:app", "--host", "0.0.0.0", "--port", "8000"]

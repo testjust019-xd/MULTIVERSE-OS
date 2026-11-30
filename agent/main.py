@@ -6,6 +6,11 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
+try:
+    from .gamepad import VirtualPad
+except ImportError:  # lancement hors package ou evdev absent
+    VirtualPad = None
+
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = json.loads((ROOT / "engines" / "catalog.json").read_text())["systems"]
 DATA = Path(os.environ.get("MV_DATA", "/data"))
@@ -40,8 +45,16 @@ def start(system_id: str):
     display = f":{100 + len(sessions)}"
     env = {**os.environ, "DISPLAY": display, "MV_FIRMWARE": str(DATA / "firmware" / system_id)}
     xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{RES}x24"])
+    # La manette doit exister AVANT le moteur pour etre detectee au demarrage.
+    pad = None
+    if VirtualPad:
+        try:
+            pad = VirtualPad(f"MULTIVERSE Pad {sid}")
+        except Exception as exc:  # /dev/uinput indisponible
+            print(f"[multiverse] manette virtuelle indisponible: {exc}")
     engine = subprocess.Popen(s["cmd"], env=env)
-    sessions[sid] = {"system": system_id, "display": display, "xvfb": xvfb, "engine": engine}
+    sessions[sid] = {"system": system_id, "display": display, "xvfb": xvfb,
+                     "engine": engine, "pad": pad}
     return {"session": sid, "stream": f"/api/sessions/{sid}/stream", "input": f"/ws/{sid}"}
 
 
@@ -69,10 +82,14 @@ async def stream(sid: str):
 async def inputs(ws: WebSocket, sid: str):
     """Recoit {"type":"pad","buttons":[...],"axes":[...]} ; a brancher sur uinput (python-evdev)."""
     await ws.accept()
+    sess = sessions.get(sid)
+    pad = sess["pad"] if sess else None
     try:
         while True:
             msg = json.loads(await ws.receive_text())
-            _ = msg  # TODO: manette virtuelle uinput -> le moteur la voit comme une vraie manette
+            if msg.get("type") == "pad" and pad:
+                pad.update(msg.get("buttons", []), msg.get("axes", []))
+            # TODO: clavier/souris (xdotool ou uinput) pour Windows/Linux/Android
     except Exception:
         pass
 
@@ -84,6 +101,8 @@ def stop(sid: str):
         raise HTTPException(404)
     sess["engine"].terminate()
     sess["xvfb"].terminate()
+    if sess.get("pad"):
+        sess["pad"].close()
     return JSONResponse({"stopped": sid})
 
 

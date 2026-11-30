@@ -13,7 +13,7 @@ Windows 7 a 11, Linux, Android, PlayStation, Xbox, Nintendo : chaque environneme
 ## Demarrage
 ```bash
 docker build -f docker/Dockerfile -t multiverse .
-docker run --gpus all -p 8000:8000 -v /data:/data multiverse
+docker run --gpus all --device /dev/uinput -p 8000:8000 -v /data:/data multiverse
 # ouvrir http://<ip>:8000
 ```
 
@@ -24,7 +24,7 @@ docker run --gpus all -p 8000:8000 -v /data:/data multiverse
 - `docker/Dockerfile` : image de base
 
 ## Feuille de route
-1. Manette virtuelle uinput (python-evdev) cote agent
+1. ~~Manette virtuelle uinput~~ (fait) ; clavier/souris pour VM et Android
 2. Audio (PulseAudio -> Opus/WebRTC) et remplacement du MJPEG par WebRTC
 3. Sauvegardes par utilisateur (cartes memoire, saves, states)
 4. Gestion des ressources et file d'attente de sessions
