@@ -417,7 +417,7 @@ function renderSystems(){
     c.onclick=()=>{SELECTED=s.id;renderSystems();renderDetail(s);$('platform-detail').scrollIntoView({behavior:'smooth',block:'nearest'})};
     g.append(c);
   });
-  if(!list.length)g.append(el('p',{className:'mut',textContent:'Aucune plateforme dans cette catégorie.'}));
+  if(!filtered.length)g.append(el('p',{className:'mut',textContent:'Aucune plateforme ne correspond à cette recherche.'}));
 }
 async function loadSystems(){
   SYSTEMS=await api('/api/systems');
