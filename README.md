@@ -10,16 +10,53 @@ Windows 7 a 11, Linux, Android, PlayStation, Xbox, Nintendo : chaque environneme
 - **Agent hote** : lance le moteur dans un ecran virtuel (Xvfb), diffuse en MJPEG, recoit manette/clavier par WebSocket.
 - Rien n'est embarque : ni BIOS, ni firmware, ni ISO, ni jeux.
 
+## Deux modes
+| | `selfhost` (defaut) | `public` |
+|---|---|---|
+| Pour qui | ton propre serveur | une instance partagee avec d'autres |
+| Comptes | non | oui (le 1er compte cree = admin) |
+| Quotas | **aucun** | par offre `free` / `premium` (`quotas.json`) |
+| BIOS / ISO | `/data/firmware/<systeme>/` | **prives par utilisateur**, envoyes depuis l'interface |
+
+Chacun peut heberger MULTIVERSE sur son propre RunPod en mode `selfhost` : aucune limite ne s'applique.
+
+## Offres de l'instance publique (modifiables dans `quotas.json`)
+| | free | premium |
+|---|---|---|
+| Sessions simultanees | 1 | 2 |
+| Duree max d'une session | 60 min | 240 min |
+| Fermeture si inactif | 10 min | 20 min |
+| Temps de jeu par jour | 120 min | 720 min |
+| Disque (saves + fichiers) | 10 Go | 100 Go |
+| Qualite | 720p / 30 i/s | 1080p / 60 i/s |
+| Priorite CPU | basse | normale |
+
+**Quand la machine est chargee :** les dernieres places (`premium_reserved`) sont reservees au premium, et si tout est plein
+un compte premium prend la place de la session gratuite la plus ancienne (le joueur est prevenu). Un admin n'a aucun quota.
+
 ## Demarrage
 ```bash
 docker build -f docker/Dockerfile -t multiverse .
+# auto-heberge (defaut)
 docker run --gpus all --device /dev/uinput -p 8000:8000 -v /data:/data multiverse
-# ouvrir http://<ip>:8000
+# instance publique
+docker run --gpus all --device /dev/uinput -p 8000:8000 -v /data:/data \
+  -e MV_MODE=public -e MV_SECRET="$(openssl rand -hex 32)" multiverse
+# ouvrir http://<ip>:8000  (en public : toujours derriere HTTPS, le proxy RunPod le fournit)
 ```
+Variables : `MV_MODE`, `MV_SECRET`, `MV_OPEN_REGISTRATION` (0 = inscriptions fermees), `MV_MAX_SESSIONS`, `MV_DATA`.
+
+## Securite (mode public)
+- Mots de passe haches (scrypt), jetons signes (HMAC) en cookie `HttpOnly` + `SameSite=Lax`, anti force brute par compte.
+- Chaque session n'est accessible qu'a son proprietaire (ou a un admin) ; WebSocket verifiee (origine + compte).
+- Le secret n'est jamais transmis aux moteurs.
+- **Pas encore fait** : un conteneur isole par session avec reseau coupe (obligatoire avant d'ouvrir les VM au public).
 
 ## Structure
 - `engines/catalog.json` : systemes, moteurs, commandes de lancement (a verifier selon les versions)
-- `agent/main.py` : API de sessions, flux video, entrees
+- `agent/main.py` : API, sessions, flux video/audio, entrees, fichiers prives
+- `agent/accounts.py`, `agent/quotas.py` : comptes et regles d'acces (offres, priorite)
+- `quotas.json` : limites des offres free/premium
 - `web/index.html` : interface unifiee
 - `docker/Dockerfile` : image de base
 
@@ -32,9 +69,9 @@ docker run --gpus all --device /dev/uinput -p 8000:8000 -v /data:/data multivers
 - Profils par moteur (`agent/profiles.py`) : config isolee par utilisateur, BIOS/firmware et saves branches, vrai menu au demarrage, firmware PS3 installe une fois, disque qcow2 par utilisateur pour les VM
 
 ## A faire
-1. Valider les cles de config de `agent/profiles.py` sur les vraies versions des moteurs (premier test)
-2. WebRTC a la place du MJPEG (latence), encodage GPU (NVENC)
-3. Comptes, authentification, quotas par utilisateur
-4. Telechargement/gestion des moteurs depuis l'interface
-5. Installation du firmware PS3 au premier lancement, ISO Windows et disques de VM
+1. **Isolation** : un conteneur par session, reseau coupe par defaut (avant d'ouvrir les VM au public)
+2. Valider les cles de config de `agent/profiles.py` sur les vraies versions des moteurs (premier test)
+3. WebRTC a la place du MJPEG (latence), encodage GPU (NVENC)
+4. Arret automatique du pod quand personne n'est connecte (economie RunPod) et paiement du premium
+5. Telechargement/gestion des moteurs depuis l'interface, firmware PS3 au premier lancement depuis l'UI
 6. Multi-machines (plusieurs agents derriere une seule interface)

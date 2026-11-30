@@ -5,75 +5,243 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MULTIVERSE</title>
 <style>
-  :root{--bg:#0b0b14;--card:#161626;--acc:#7c5cff;--tx:#e8e8f4}
-  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif}
-  header{padding:16px;font-weight:700;letter-spacing:.2em}
-  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:16px}
-  .card{background:var(--card);border-radius:12px;padding:14px;cursor:pointer;border:1px solid #2a2a44}
+  :root{--bg:#0b0b14;--card:#161626;--line:#2a2a44;--acc:#7c5cff;--tx:#e8e8f4;--mut:#9a9ab5;--ok:#3ecf8e;--warn:#f5a524;--bad:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,sans-serif}
+  .hidden{display:none!important}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:1rem;letter-spacing:.25em;flex:1}
+  .badge{padding:2px 10px;border-radius:99px;font-size:.75rem;background:var(--line)}
+  .badge.premium{background:var(--acc)}
+  .mut{color:var(--mut);font-size:.85rem}
+  main{padding:16px;max-width:1100px;margin:0 auto}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+  .card{background:var(--card);border-radius:12px;padding:14px;cursor:pointer;border:1px solid var(--line)}
   .card:hover{border-color:var(--acc)}.card.off{opacity:.4;pointer-events:none}
-  .card small{display:block;opacity:.6;margin-top:6px}
-  #player{display:none;padding:12px}#screen{width:100%;max-height:80vh;object-fit:contain;background:#000;border-radius:8px}
-  button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 16px;margin-top:10px}
+  .card small{display:block;color:var(--mut);margin-top:6px}
+  .card small.warn{color:var(--warn)}
+  button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font:inherit}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--tx)}
+  input,select{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:16px}
+  section h2{margin:0 0 10px;font-size:.95rem}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+  table{width:100%;border-collapse:collapse;font-size:.88rem}
+  td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+  #auth{max-width:340px;margin:12vh auto;padding:0 16px}
+  #auth form{display:grid;gap:10px}
+  #msg{min-height:1.2em;color:var(--bad);font-size:.9rem}
+  #player{padding:12px}#screen{width:100%;max-height:78vh;object-fit:contain;background:#000;border-radius:8px;display:block}
+  #timer{font-variant-numeric:tabular-nums}
+  #notice,.notice{background:var(--warn);color:#000;padding:8px 14px;border-radius:8px;margin-bottom:10px}
 </style>
 </head>
 <body>
-<header>MULTIVERSE</header>
-<div id="grid"></div>
-<div id="player">
-  <img id="screen" alt="ecran" draggable="false">
-  <audio id="sound" autoplay></audio>
-  <div><button id="stop">Arreter la session</button></div>
+
+<div id="auth" class="hidden">
+  <h1 style="letter-spacing:.25em">MULTIVERSE</h1>
+  <p class="mut">Connecte-toi pour accéder à tes systèmes.</p>
+  <form id="authForm">
+    <input id="u" placeholder="Nom d'utilisateur" autocomplete="username" required>
+    <input id="p" type="password" placeholder="Mot de passe (8 caractères min.)" autocomplete="current-password" required>
+    <button type="submit" id="loginBtn">Se connecter</button>
+    <button type="button" class="ghost" id="registerBtn">Créer un compte</button>
+    <div id="msg"></div>
+  </form>
 </div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>MULTIVERSE</h1>
+    <span id="who" class="mut"></span><span id="tier" class="badge"></span>
+    <span id="quota" class="mut"></span>
+    <button class="ghost" id="filesBtn">Mes fichiers</button>
+    <button class="ghost hidden" id="adminBtn">Admin</button>
+    <button class="ghost hidden" id="logoutBtn">Déconnexion</button>
+  </header>
+  <main>
+    <div id="notice" class="hidden"></div>
+    <div id="grid"></div>
+
+    <section id="files" class="hidden">
+      <h2>Mes fichiers privés (BIOS, firmware, ISO)</h2>
+      <p class="mut">Visibles uniquement par toi. Tu fournis toi-même ces fichiers.</p>
+      <div class="row">
+        <select id="fsys"></select>
+        <input id="ffile" type="file">
+        <button id="fup">Envoyer</button>
+        <span id="fstate" class="mut"></span>
+      </div>
+      <table id="flist"></table>
+    </section>
+
+    <section id="admin" class="hidden">
+      <h2>Administration</h2>
+      <table id="ulist"></table>
+      <h2 style="margin-top:14px">Sessions en cours</h2>
+      <table id="slist"></table>
+    </section>
+  </main>
+</div>
+
+<div id="player" class="hidden">
+  <div class="row"><b id="pname"></b><span id="timer" class="mut"></span><span id="quality" class="mut"></span>
+    <button id="stop" style="margin-left:auto">Arrêter la session</button></div>
+  <div id="pnotice"></div>
+  <img id="screen" alt="écran" draggable="false">
+  <audio id="sound" autoplay></audio>
+</div>
+
 <script>
-let current=null, ws=null, padTimer=null;
-const USER=(()=>{try{let u=localStorage.getItem('mv-user');if(!u){u='joueur-'+Math.random().toString(36).slice(2,8);localStorage.setItem('mv-user',u)}return u}catch(e){return 'default'}})();
+const $=id=>document.getElementById(id);
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);kids.forEach(k=>e.append(k));return e};
+const fmt=s=>s==null?'illimité':`${Math.floor(s/3600)?Math.floor(s/3600)+'h ':''}${String(Math.floor(s%3600/60)).padStart(2,'0')}min`;
+let ME=null, current=null, ws=null, infoTimer=null, lastPad='';
 const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
-async function load(){
-  const list=await (await fetch('/api/systems')).json();
-  const g=document.getElementById('grid'); g.innerHTML='';
+
+async function api(path,opts={}){
+  const r=await fetch(path,{credentials:'same-origin',...opts});
+  let body=null; try{body=await r.json()}catch(e){}
+  if(r.status===401&&ME&&ME.mode==='public'){showAuth()}
+  if(!r.ok) throw new Error((body&&body.detail)||('Erreur '+r.status));
+  return body;
+}
+
+/* ---------- connexion ---------- */
+function showAuth(){ME=null;$('app').classList.add('hidden');$('player').classList.add('hidden');$('auth').classList.remove('hidden')}
+async function authCall(kind){
+  $('msg').textContent='';
+  try{
+    await api('/api/'+kind,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:$('u').value,password:$('p').value})});
+    $('p').value=''; boot();
+  }catch(e){$('msg').textContent=e.message}
+}
+$('authForm').onsubmit=e=>{e.preventDefault();authCall('login')};
+$('registerBtn').onclick=()=>authCall('register');
+$('logoutBtn').onclick=async()=>{await fetch('/api/logout',{method:'POST'});showAuth()};
+
+/* ---------- accueil ---------- */
+async function boot(){
+  ME=await api('/api/me');
+  if(ME.mode==='public'&&!ME.user){$('registerBtn').classList.toggle('hidden',!ME.open_registration);return showAuth()}
+  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
+  const pub=ME.mode==='public';
+  $('who').textContent=pub?ME.user.username:'';
+  $('tier').textContent=pub?(ME.user.role==='admin'?'admin':ME.user.tier):'';
+  $('tier').className='badge '+(ME.user.tier==='premium'?'premium':'');
+  $('tier').classList.toggle('hidden',!pub);
+  $('logoutBtn').classList.toggle('hidden',!pub);
+  $('adminBtn').classList.toggle('hidden',ME.user.role!=='admin'||!pub);
+  $('quota').textContent=ME.limits?`Aujourd'hui : ${Math.round(ME.used_today_s/60)} / ${ME.limits.daily_min} min`:'';
+  await loadSystems();
+}
+async function loadSystems(){
+  const list=await api('/api/systems');
+  const g=$('grid');g.replaceChildren();
+  const sel=$('fsys');sel.replaceChildren();
   list.forEach(s=>{
-    const d=document.createElement('div');
-    d.className='card'+(s.available?'':' off');
-    const warn=s.missing&&s.missing.length?'<small>BIOS/firmware manquant</small>':'';
-    d.innerHTML=`<b>${s.name}</b><small>${s.engine} · ${s.kind}${s.experimental?' · experimental':''}</small>${warn}`;
-    d.onclick=()=>start(s.id); g.appendChild(d);
+    const c=el('div',{className:'card'+(s.available?'':' off')},el('b',{textContent:s.name}),
+      el('small',{textContent:`${s.engine} · ${s.kind}${s.experimental?' · expérimental':''}`}));
+    if(s.missing&&s.missing.length)c.append(el('small',{className:'warn',textContent:'BIOS / firmware à envoyer'}));
+    c.onclick=()=>start(s);g.append(c);
+    if(s.needs.length)sel.append(el('option',{value:s.id,textContent:s.name}));
   });
 }
-async function start(id){
-  const r=await fetch('/api/sessions/'+id+'?user='+encodeURIComponent(USER),{method:'POST'});
-  if(!r.ok){alert((await r.json()).detail);return}
-  current=await r.json();
-  document.getElementById('grid').style.display='none';
-  document.getElementById('player').style.display='block';
-  setTimeout(()=>{document.getElementById('screen').src=current.stream;document.getElementById('sound').src=current.audio},1500);
+
+/* ---------- fichiers privés ---------- */
+$('filesBtn').onclick=()=>{$('files').classList.toggle('hidden');listFiles()};
+$('fsys').onchange=listFiles;
+async function listFiles(){
+  const sys=$('fsys').value;if(!sys)return;
+  const t=$('flist');t.replaceChildren();
+  try{
+    (await api('/api/files/'+sys)).forEach(f=>{
+      const del=el('button',{className:'ghost',textContent:'Supprimer'});
+      del.onclick=async()=>{await api(`/api/files/${sys}/${encodeURIComponent(f.name)}`,{method:'DELETE'});listFiles();loadSystems()};
+      t.append(el('tr',{},el('td',{textContent:f.name}),el('td',{textContent:(f.size/1e6).toFixed(1)+' Mo'}),el('td',{},del)));
+    });
+  }catch(e){$('fstate').textContent=e.message}
+}
+$('fup').onclick=async()=>{
+  const f=$('ffile').files[0],sys=$('fsys').value;if(!f||!sys)return;
+  $('fstate').textContent='Envoi en cours…';
+  try{
+    await api(`/api/files/${sys}/${encodeURIComponent(f.name)}`,{method:'PUT',body:f});
+    $('fstate').textContent='Envoyé ✓';$('ffile').value='';listFiles();loadSystems();
+  }catch(e){$('fstate').textContent=e.message}
+};
+
+/* ---------- administration ---------- */
+$('adminBtn').onclick=()=>{$('admin').classList.toggle('hidden');loadAdmin()};
+async function loadAdmin(){
+  const ut=$('ulist');ut.replaceChildren(el('tr',{},...['Compte','Offre','Rôle','Aujourd\'hui','Actif'].map(h=>el('th',{textContent:h}))));
+  (await api('/api/admin/users')).forEach(u=>{
+    const patch=async b=>{try{await api('/api/admin/users/'+u.id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})}catch(e){alert(e.message)}loadAdmin()};
+    const tier=el('select',{},...['free','premium'].map(v=>el('option',{value:v,textContent:v,selected:u.tier===v})));
+    tier.onchange=()=>patch({tier:tier.value});
+    const role=el('select',{},...['user','admin'].map(v=>el('option',{value:v,textContent:v,selected:u.role===v})));
+    role.onchange=()=>patch({role:role.value});
+    const on=el('input',{type:'checkbox',checked:!u.disabled});on.onchange=()=>patch({disabled:!on.checked});
+    ut.append(el('tr',{},el('td',{textContent:u.username}),el('td',{},tier),el('td',{},role),
+      el('td',{textContent:Math.round(u.used_today_s/60)+' min'}),el('td',{},on)));
+  });
+  const st=$('slist');st.replaceChildren();
+  (await api('/api/admin/sessions')).forEach(s=>st.append(el('tr',{},el('td',{textContent:s.user}),el('td',{textContent:s.tier}),
+    el('td',{textContent:s.system}),el('td',{textContent:s.minutes+' min'}))));
+}
+
+/* ---------- session de jeu ---------- */
+async function start(s){
+  $('notice').classList.add('hidden');
+  try{current=await api('/api/sessions/'+s.id,{method:'POST'})}
+  catch(e){$('notice').textContent=e.message;$('notice').classList.remove('hidden');return}
+  $('app').classList.add('hidden');$('player').classList.remove('hidden');
+  $('pname').textContent=s.name;$('pnotice').replaceChildren();
+  setTimeout(()=>{if(!current)return;$('screen').src=current.stream;$('sound').src=current.audio},1500);
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+current.input);
-  padTimer=setInterval(sendPad,16);
+  sendPad.t=setInterval(sendPad,16);
+  infoTimer=setInterval(pollInfo,5000);pollInfo();
+}
+async function pollInfo(){
+  if(!current)return;
+  try{
+    const i=await api(`/api/sessions/${current.session}/info`);
+    if(!i.alive)return endSession(i.reason);
+    $('timer').textContent=i.remaining_s==null?'':'Temps restant : '+fmt(i.remaining_s);
+    $('quality').textContent=i.resolution+' · '+i.fps+' i/s';
+    if(i.remaining_s!=null&&i.remaining_s<300)
+      $('pnotice').replaceChildren(el('div',{className:'notice',textContent:'Moins de 5 minutes restantes : pense à sauvegarder dans le jeu.'}));
+  }catch(e){}
 }
 function sendPad(){
   const p=[...navigator.getGamepads()].find(Boolean);
-  if(!p||!ws||ws.readyState!==1)return;
-  ws.send(JSON.stringify({type:'pad',buttons:p.buttons.map(b=>b.value),axes:p.axes}));
+  if(!p)return;
+  const m=JSON.stringify({type:'pad',buttons:p.buttons.map(b=>+b.value.toFixed(2)),axes:p.axes.map(a=>+a.toFixed(2))});
+  if(m===lastPad)return;lastPad=m;send(JSON.parse(m));   // n'envoie que les changements
 }
-const live=()=>current&&document.getElementById('player').style.display==='block';
+function endSession(reason){
+  clearInterval(sendPad.t);clearInterval(infoTimer);
+  if(ws)ws.close();ws=null;current=null;lastPad='';
+  $('screen').removeAttribute('src');$('sound').removeAttribute('src');
+  $('player').classList.add('hidden');$('app').classList.remove('hidden');
+  if(reason){$('notice').textContent=reason;$('notice').classList.remove('hidden')}
+  boot();
+}
+$('stop').onclick=async()=>{const sid=current&&current.session;try{await api('/api/sessions/'+sid,{method:'DELETE'})}catch(e){}endSession()};
+
+const live=()=>current&&!$('player').classList.contains('hidden');
 addEventListener('keydown',e=>{if(!live())return;e.preventDefault();send({type:'key',down:true,code:e.code})});
 addEventListener('keyup',e=>{if(!live())return;e.preventDefault();send({type:'key',down:false,code:e.code})});
-const scr=document.getElementById('screen');
-const rel=e=>{const r=scr.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}};
+const scr=$('screen');
+const rel=e=>{const r=scr.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}};
 scr.addEventListener('mousemove',e=>live()&&send({type:'mouse',...rel(e)}));
 scr.addEventListener('mousedown',e=>{if(live()){e.preventDefault();send({type:'click',down:true,button:e.button})}});
 scr.addEventListener('mouseup',e=>live()&&send({type:'click',down:false,button:e.button}));
 scr.addEventListener('contextmenu',e=>e.preventDefault());
 scr.addEventListener('wheel',e=>{if(live()){e.preventDefault();send({type:'wheel',dy:e.deltaY})}},{passive:false});
-document.getElementById('stop').onclick=async()=>{
-  clearInterval(padTimer); if(ws)ws.close();
-  await fetch('/api/sessions/'+current.session,{method:'DELETE'});
-  document.getElementById('player').style.display='none';
-  document.getElementById('grid').style.display='grid';
-  document.getElementById('screen').src='';
-  document.getElementById('sound').removeAttribute('src');
-  current=null; load();
-};
-load();
+
+boot().catch(e=>{$('auth').classList.remove('hidden');$('msg').textContent=e.message});
 </script>
 </body>
 </html>

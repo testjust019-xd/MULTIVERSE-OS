@@ -1,0 +1,29 @@
+{
+  "_note": "Utilise seulement en mode public (MV_MODE=public). En mode auto-heberge (defaut), aucun quota ni compte.",
+  "max_sessions": 4,
+  "premium_reserved": 1,
+  "tiers": {
+    "free": {
+      "max_concurrent": 1,
+      "max_session_min": 60,
+      "idle_min": 10,
+      "daily_min": 120,
+      "disk_gb": 10,
+      "vm_disk_gb": 20,
+      "resolution": "1280x720",
+      "fps": 30,
+      "nice": 10
+    },
+    "premium": {
+      "max_concurrent": 2,
+      "max_session_min": 240,
+      "idle_min": 20,
+      "daily_min": 720,
+      "disk_gb": 100,
+      "vm_disk_gb": 64,
+      "resolution": "1920x1080",
+      "fps": 60,
+      "nice": 0
+    }
+  }
+}

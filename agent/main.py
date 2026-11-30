@@ -1,31 +1,63 @@
-"""Agent hote MULTIVERSE : lance un moteur dans un ecran virtuel (Xvfb),
-diffuse video (MJPEG) + audio (Ogg/Opus) et recoit manette/clavier/souris par WebSocket."""
-import asyncio, json, os, re, shutil, subprocess, uuid
-from pathlib import Path
+"""Agent hote MULTIVERSE.
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket
+Deux modes (variable MV_MODE) :
+  selfhost (defaut) : pas de compte, pas de quota. Pour ton propre serveur.
+  public            : comptes, offres free/premium, quotas, priorite premium, fichiers prives.
+"""
+import asyncio, json, os, re, secrets, shutil, subprocess, threading, time, uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import urlparse
+
+from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel
+
+from . import quotas
+from .accounts import TOKEN_TTL, Accounts
+from .keymap import to_xkey
+from .profiles import prepare
 
 try:
     from .gamepad import VirtualPad
 except ImportError:  # evdev absent
     VirtualPad = None
-from .keymap import to_xkey
-from .profiles import prepare
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = json.loads((ROOT / "engines" / "catalog.json").read_text())["systems"]
 DATA = Path(os.environ.get("MV_DATA", "/data"))
-RES = os.environ.get("MV_RES", "1280x720")
-W, H = (int(x) for x in RES.split("x"))
-FPS = os.environ.get("MV_FPS", "30")
-MAX_SESSIONS = int(os.environ.get("MV_MAX_SESSIONS", "4"))
+PUBLIC = os.environ.get("MV_MODE", "selfhost") == "public"
+OPEN_REGISTRATION = os.environ.get("MV_OPEN_REGISTRATION", "1") == "1"
+CFG = quotas.load(ROOT / "quotas.json")
+if os.environ.get("MV_MAX_SESSIONS"):
+    CFG["max_sessions"] = int(os.environ["MV_MAX_SESSIONS"])
+MAX_SESSIONS = CFG["max_sessions"]
 
-app = FastAPI(title="MULTIVERSE agent")
+LOCAL_USER = {"id": 0, "username": "local", "role": "admin", "tier": "premium", "disabled": 0}
+LOCK = threading.RLock()
 sessions: dict[str, dict] = {}
+ended: dict[str, str] = {}            # sid -> raison de fin (pour informer le joueur)
 _free_displays = list(range(100, 100 + MAX_SESSIONS))
+_attempts: dict[str, list[float]] = {}
 
 
+def _secret() -> bytes:
+    if os.environ.get("MV_SECRET"):
+        return os.environ["MV_SECRET"].encode()
+    f = DATA / "secret.key"
+    if f.exists():
+        return f.read_bytes()
+    DATA.mkdir(parents=True, exist_ok=True)
+    key = secrets.token_bytes(32)
+    f.write_bytes(key)
+    os.chmod(f, 0o600)
+    return key
+
+
+ACCOUNTS = Accounts(DATA / "accounts.db", _secret()) if PUBLIC else None
+
+
+# --- utilitaires ---------------------------------------------------------------
 def has_kvm() -> bool:
     return os.path.exists("/dev/kvm")
 
@@ -34,27 +66,171 @@ def safe(name: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "", name)[:32] or "default"
 
 
-def missing_files(system_id: str, needs: list[str]) -> list[str]:
-    """Fichiers fournis par l'utilisateur : /data/firmware/<systeme>/ doit etre non vide."""
+def dir_size(p: Path) -> int:
+    """Espace reellement occupe sur disque (st_blocks, donc correct pour les fichiers sparse)."""
+    total = 0
+    for root, _, files in os.walk(p):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+
+def unlimited(u: dict) -> bool:
+    return (not PUBLIC) or u["role"] == "admin"
+
+
+def user_dir(u: dict) -> Path:
+    return DATA / "users" / safe(u["username"])
+
+
+def fw_dir(u: dict, system_id: str) -> Path:
+    """Public : BIOS/firmware/ISO PRIVES par utilisateur. Auto-heberge : /data/firmware/<systeme>."""
+    return user_dir(u) / "firmware" / system_id if PUBLIC else DATA / "firmware" / system_id
+
+
+def missing_files(fw: Path, needs: list[str]) -> list[str]:
     if not {"bios", "firmware", "nand", "hdd", "keys", "iso"} & set(needs):
         return []
-    d = DATA / "firmware" / system_id
-    return [] if d.is_dir() and any(d.iterdir()) else [f"{d} (vide ou absent)"]
+    return [] if fw.is_dir() and any(fw.iterdir()) else [str(fw)]
 
 
-@app.get("/api/systems")
-def systems():
-    out = []
-    for sid, s in CATALOG.items():
-        ok = (has_kvm() if s["kind"] == "vm" else True) and bool(s["cmd"])
-        out.append({"id": sid, **s, "available": ok, "missing": missing_files(sid, s["needs"])})
+def throttle(key: str, limit: int, window: int, record: bool = True) -> None:
+    now = time.time()
+    hits = [t for t in _attempts.get(key, []) if now - t < window]
+    if len(hits) >= limit:
+        raise HTTPException(429, "Trop de tentatives, reessaie dans quelques minutes")
+    if record:
+        hits.append(now)
+    _attempts[key] = hits
+
+
+# --- authentification ----------------------------------------------------------
+def user_from(cookies, headers):
+    if not PUBLIC:
+        return LOCAL_USER
+    token = cookies.get("mv_token")
+    auth = headers.get("authorization", "")
+    if not token and auth.startswith("Bearer "):
+        token = auth[7:]
+    return ACCOUNTS.user_from_token(token) if token else None
+
+
+def current_user(request: Request) -> dict:
+    u = user_from(request.cookies, request.headers)
+    if not u:
+        raise HTTPException(401, "Connexion requise")
+    return u
+
+
+def admin_only(u: dict = Depends(current_user)) -> dict:
+    if u["role"] != "admin":
+        raise HTTPException(403, "Reserve aux administrateurs")
+    return u
+
+
+class Creds(BaseModel):
+    username: str
+    password: str
+
+
+class UserPatch(BaseModel):
+    tier: str | None = None
+    role: str | None = None
+    disabled: bool | None = None
+
+
+def login_response(request: Request, user: dict) -> JSONResponse:
+    resp = JSONResponse(me_payload(user))
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    resp.set_cookie("mv_token", ACCOUNTS.make_token(user["id"]), max_age=TOKEN_TTL,
+                    httponly=True, samesite="lax", secure=secure)
+    return resp
+
+
+def view(s: dict) -> dict:
+    return {k: s[k] for k in ("sid", "uid", "tier", "started", "last_input", "unlimited")}
+
+
+def me_payload(u: dict | None) -> dict:
+    out = {"mode": "public" if PUBLIC else "selfhost", "open_registration": OPEN_REGISTRATION, "user": None}
+    if not u:
+        return out
+    unl = unlimited(u)
+    used = ACCOUNTS.used_today(u["id"]) if PUBLIC else 0
+    lim = None if unl else quotas.tier_limits(CFG, u["tier"])
+    out.update(user={"username": u["username"], "role": u["role"], "tier": u["tier"]},
+               limits=lim, used_today_s=round(used), unlimited=unl)
     return out
 
 
-@app.get("/api/status")
-def status():
-    return {"sessions": len(sessions), "max": MAX_SESSIONS, "kvm": has_kvm(),
-            "free_disk_gb": round(shutil.disk_usage(DATA if DATA.exists() else "/").free / 1e9, 1)}
+# --- cycle de vie des sessions -------------------------------------------------
+def stop_session(sid: str, reason: str = "Session terminee") -> bool:
+    with LOCK:
+        sess = sessions.pop(sid, None)
+        if not sess:
+            return False
+        ended[sid] = reason
+        for old in list(ended)[:-200]:
+            ended.pop(old, None)
+        _free_displays.append(sess["num"])
+    if PUBLIC:
+        ACCOUNTS.add_usage(sess["uid"], time.time() - sess["last_tick"])
+    for p in (sess["engine"], sess["audio"]["proc"], sess["xvfb"]):
+        try:
+            p.terminate()
+            p.wait(timeout=3)
+        except Exception:
+            try:
+                p.kill()
+            except Exception:
+                pass
+    if sess.get("pad"):
+        sess["pad"].close()
+    shutil.rmtree(f"/tmp/mv-pulse-{sid}", ignore_errors=True)
+    return True
+
+
+def check_sessions() -> None:
+    """Surveillance (toutes les 10 s) : moteur plante, duree, inactivite, temps de jeu du jour."""
+    now = time.time()
+    for sess in list(sessions.values()):
+        sid = sess["sid"]
+        if sess["engine"].poll() is not None:
+            stop_session(sid, "Le moteur s'est arrete")
+            continue
+        if PUBLIC:
+            ACCOUNTS.add_usage(sess["uid"], now - sess["last_tick"])
+        sess["last_tick"] = now
+        reason = quotas.expired(CFG, view(sess), now)
+        if not reason and PUBLIC and not sess["unlimited"]:
+            if ACCOUNTS.used_today(sess["uid"]) >= quotas.tier_limits(CFG, sess["tier"])["daily_min"] * 60:
+                reason = "Ton temps de jeu du jour est epuise"
+        if reason:
+            stop_session(sid, reason)
+
+
+async def watchdog():
+    while True:
+        await asyncio.sleep(10)
+        try:
+            await asyncio.to_thread(check_sessions)
+        except Exception as exc:
+            print(f"[multiverse] watchdog: {exc}")
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    task = asyncio.create_task(watchdog())
+    yield
+    task.cancel()
+    for sid in list(sessions):
+        await asyncio.to_thread(stop_session, sid, "Arret du serveur")
+
+
+app = FastAPI(title="MULTIVERSE agent", lifespan=lifespan)
 
 
 def start_audio(sid: str, env: dict) -> dict:
@@ -62,64 +238,186 @@ def start_audio(sid: str, env: dict) -> dict:
     rt = Path(f"/tmp/mv-pulse-{sid}")
     rt.mkdir(exist_ok=True)
     sock = rt / "native"
-    p = subprocess.Popen([
+    proc = subprocess.Popen([
         "pulseaudio", "-n", "--exit-idle-time=-1", "--daemonize=no",
         f"--load=module-native-protocol-unix socket={sock}",
         "--load=module-null-sink sink_name=mv"], env={**env, "PULSE_RUNTIME_PATH": str(rt)})
-    return {"proc": p, "server": f"unix:{sock}"}
+    return {"proc": proc, "server": f"unix:{sock}"}
+
+
+def get_session(sid: str, u: dict) -> dict:
+    sess = sessions.get(sid)
+    if not sess or (sess["uid"] != u["id"] and u["role"] != "admin"):
+        raise HTTPException(404, "Session introuvable")
+    return sess
+
+
+# --- comptes -------------------------------------------------------------------
+@app.get("/api/me")
+def me(request: Request):
+    return me_payload(user_from(request.cookies, request.headers))
+
+
+@app.post("/api/register")
+def register(creds: Creds, request: Request):
+    if not PUBLIC:
+        raise HTTPException(404)
+    throttle("register", 30, 3600)
+    try:
+        user = ACCOUNTS.register(creds.username, creds.password, OPEN_REGISTRATION)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return login_response(request, user)
+
+
+@app.post("/api/login")
+def login(creds: Creds, request: Request):
+    if not PUBLIC:
+        raise HTTPException(404)
+    key = "login:" + creds.username.strip().lower()
+    throttle(key, 5, 300, record=False)       # 5 echecs / 5 min par compte
+    user = ACCOUNTS.verify(creds.username, creds.password)
+    if not user:
+        throttle(key, 5, 300)
+        raise HTTPException(401, "Nom ou mot de passe incorrect")
+    return login_response(request, user)
+
+
+@app.post("/api/logout")
+def logout():
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie("mv_token")
+    return resp
+
+
+# --- administration ------------------------------------------------------------
+@app.get("/api/admin/users")
+def admin_users(_: dict = Depends(admin_only)):
+    if not PUBLIC:
+        return []
+    return [{**x, "used_today_s": round(ACCOUNTS.used_today(x["id"]))} for x in ACCOUNTS.list_users()]
+
+
+@app.post("/api/admin/users/{uid}")
+def admin_patch(uid: int, patch: UserPatch, admin: dict = Depends(admin_only)):
+    if not PUBLIC:
+        raise HTTPException(404)
+    if uid == admin["id"] and (patch.disabled or patch.role == "user"):
+        raise HTTPException(400, "Tu ne peux pas te retirer toi-meme l'acces admin")
+    try:
+        user = ACCOUNTS.update_user(uid, patch.tier, patch.role, patch.disabled)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    if not user:
+        raise HTTPException(404)
+    if patch.disabled:
+        for s in [s for s in sessions.values() if s["uid"] == uid]:
+            stop_session(s["sid"], "Compte desactive")
+    return user
+
+
+@app.get("/api/admin/sessions")
+def admin_sessions(_: dict = Depends(admin_only)):
+    now = time.time()
+    return [{"sid": s["sid"], "user": s["username"], "tier": s["tier"], "system": s["system"],
+             "minutes": round((now - s["started"]) / 60)} for s in sessions.values()]
+
+
+# --- systemes et sessions ------------------------------------------------------
+@app.get("/api/systems")
+def systems(u: dict = Depends(current_user)):
+    out = []
+    for sid, s in CATALOG.items():
+        ok = (has_kvm() if s["kind"] == "vm" else True) and bool(s["cmd"])
+        out.append({"id": sid, **s, "available": ok, "missing": missing_files(fw_dir(u, sid), s["needs"])})
+    return out
+
+
+@app.get("/api/status")
+def status():
+    return {"mode": "public" if PUBLIC else "selfhost", "sessions": len(sessions), "max": MAX_SESSIONS,
+            "kvm": has_kvm(), "free_disk_gb": round(shutil.disk_usage(DATA if DATA.exists() else "/").free / 1e9, 1)}
 
 
 @app.post("/api/sessions/{system_id}")
-def start(system_id: str, user: str = Query("default")):
+def start(system_id: str, u: dict = Depends(current_user)):
     s = CATALOG.get(system_id)
     if not s or not s["cmd"]:
         raise HTTPException(404, "Systeme inconnu ou non configure")
     if s["kind"] == "vm" and not has_kvm():
         raise HTTPException(409, "KVM indisponible sur cette machine")
-    if len(sessions) >= MAX_SESSIONS or not _free_displays:
-        raise HTTPException(429, "Machine pleine, reessaie plus tard")
-    miss = missing_files(system_id, s["needs"])
-    if miss:
-        raise HTTPException(412, "Fichiers requis manquants : " + ", ".join(miss))
+    unl = unlimited(u)
+    with LOCK:
+        decision = quotas.admit(CFG, [view(x) for x in sessions.values()], u["id"], u["tier"],
+                                ACCOUNTS.used_today(u["id"]) if PUBLIC else 0, unl)
+        if not decision.ok:
+            raise HTTPException(decision.status, decision.reason)
+        if not _free_displays and not decision.evict:
+            raise HTTPException(503, "Machine pleine, reessaie plus tard")
+        udir, fw = user_dir(u), fw_dir(u, system_id)
+        if PUBLIC and not unl and udir.exists() \
+                and dir_size(udir) >= quotas.tier_limits(CFG, u["tier"])["disk_gb"] * 1e9:
+            raise HTTPException(413, "Espace disque plein : supprime des fichiers ou passe en premium")
+        miss = missing_files(fw, s["needs"])
+        if miss:
+            raise HTTPException(412, "Fichiers requis manquants (BIOS/firmware/ISO) : envoie-les d'abord")
+        if decision.evict:  # on ne coupe quelqu'un qu'une fois certain que la session va demarrer
+            stop_session(decision.evict, "Session interrompue : place prioritaire pour un compte premium")
 
-    user = safe(user)
-    sid = uuid.uuid4().hex[:8]
-    num = _free_displays.pop(0)
-    display = f":{num}"
-    saves = DATA / "users" / user / system_id          # saves, cartes memoire, states
-    saves.mkdir(parents=True, exist_ok=True)
-    base_env = {**os.environ, "DISPLAY": display,
-                "MV_FIRMWARE": str(DATA / "firmware" / system_id), "MV_SAVES": str(saves)}
-
-    xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{RES}x24"])
-    audio = start_audio(sid, base_env)
-    env = {**base_env, "PULSE_SERVER": audio["server"]}
-    try:  # config du moteur : BIOS/firmware, saves et vrai menu de la console
-        cmd, env = prepare(system_id, saves, DATA / "firmware" / system_id, s["cmd"], env)
-    except Exception as exc:
-        print(f"[multiverse] profil {system_id} non applique: {exc}")
+        prof = quotas.profile(CFG, u["tier"], unl)
+        w, h = (int(x) for x in prof["resolution"].split("x"))
+        sid = uuid.uuid4().hex[:8]
+        num = _free_displays.pop(0)
+        display = f":{num}"
+        saves = udir / system_id                      # saves, cartes memoire, states
+        saves.mkdir(parents=True, exist_ok=True)
+        base_env = {**os.environ, "DISPLAY": display, "MV_FIRMWARE": str(fw), "MV_SAVES": str(saves),
+                    "MV_VM_DISK_GB": str(prof["vm_disk_gb"])}
+        base_env.pop("MV_SECRET", None)               # le secret ne doit jamais atteindre un moteur
+        xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{prof['resolution']}x24"])
+        audio = start_audio(sid, base_env)
+        env = {**base_env, "PULSE_SERVER": audio["server"]}
         cmd = s["cmd"]
-    pad = None
-    if VirtualPad:  # la manette doit exister AVANT le moteur
-        try:
-            pad = VirtualPad(f"MULTIVERSE Pad {sid}")
+        try:  # config du moteur : BIOS/firmware, saves et vrai menu de la console
+            cmd, env = prepare(system_id, saves, fw, s["cmd"], env)
         except Exception as exc:
-            print(f"[multiverse] manette virtuelle indisponible: {exc}")
-    engine = subprocess.Popen(cmd, env=env)
-    sessions[sid] = {"system": system_id, "user": user, "num": num, "display": display,
-                     "env": env, "xvfb": xvfb, "audio": audio, "engine": engine, "pad": pad}
+            print(f"[multiverse] profil {system_id} non applique: {exc}")
+        pad = None
+        if VirtualPad:  # la manette doit exister AVANT le moteur
+            try:
+                pad = VirtualPad(f"MULTIVERSE Pad {sid}")
+            except Exception as exc:
+                print(f"[multiverse] manette virtuelle indisponible: {exc}")
+        nice = prof["nice"]
+        engine = subprocess.Popen(cmd, env=env, preexec_fn=(lambda: os.nice(nice)) if nice else None)
+        now = time.time()
+        sessions[sid] = {"sid": sid, "system": system_id, "uid": u["id"], "username": u["username"],
+                         "tier": u["tier"], "unlimited": unl, "num": num, "display": display,
+                         "res": prof["resolution"], "fps": prof["fps"], "w": w, "h": h, "env": env,
+                         "xvfb": xvfb, "audio": audio, "engine": engine, "pad": pad,
+                         "started": now, "last_input": now, "last_tick": now}
     return {"session": sid, "stream": f"/api/sessions/{sid}/stream",
             "audio": f"/api/sessions/{sid}/audio", "input": f"/ws/{sid}"}
 
 
-@app.get("/api/sessions/{sid}/stream")
-async def stream(sid: str):
+@app.get("/api/sessions/{sid}/info")
+def session_info(sid: str, u: dict = Depends(current_user)):
     sess = sessions.get(sid)
     if not sess:
-        raise HTTPException(404)
+        return {"alive": False, "reason": ended.get(sid, "Session terminee")}
+    get_session(sid, u)
+    used = ACCOUNTS.used_today(sess["uid"]) if PUBLIC else 0
+    rem = quotas.remaining_seconds(CFG, view(sess), used, time.time())
+    return {"alive": True, "remaining_s": None if rem is None else round(rem),
+            "resolution": sess["res"], "fps": sess["fps"]}
+
+
+@app.get("/api/sessions/{sid}/stream")
+async def stream(sid: str, u: dict = Depends(current_user)):
+    sess = get_session(sid, u)
     ff = await asyncio.create_subprocess_exec(
-        "ffmpeg", "-loglevel", "error", "-f", "x11grab", "-framerate", FPS,
-        "-video_size", RES, "-i", sess["display"], "-f", "mpjpeg", "-q:v", "6", "-",
+        "ffmpeg", "-loglevel", "error", "-f", "x11grab", "-framerate", sess["fps"],
+        "-video_size", sess["res"], "-i", sess["display"], "-f", "mpjpeg", "-q:v", "6", "-",
         stdout=asyncio.subprocess.PIPE)
 
     async def gen():
@@ -133,10 +431,8 @@ async def stream(sid: str):
 
 
 @app.get("/api/sessions/{sid}/audio")
-async def audio(sid: str):
-    sess = sessions.get(sid)
-    if not sess:
-        raise HTTPException(404)
+async def audio(sid: str, u: dict = Depends(current_user)):
+    sess = get_session(sid, u)
     ff = await asyncio.create_subprocess_exec(
         "ffmpeg", "-loglevel", "error", "-f", "pulse", "-i", "mv.monitor",
         "-c:a", "libopus", "-b:a", "96k", "-application", "lowdelay", "-f", "ogg", "-",
@@ -160,52 +456,112 @@ def xdo(sess: dict, *args: str) -> None:
 @app.websocket("/ws/{sid}")
 async def inputs(ws: WebSocket, sid: str):
     """Messages : pad {buttons,axes} | key {down,code} | mouse {x,y} (0..1) | click {down,button} | wheel {dy}."""
-    await ws.accept()
-    sess = sessions.get(sid)
-    if not sess:
-        await ws.close()
+    origin = ws.headers.get("origin")
+    if PUBLIC and origin and urlparse(origin).netloc != ws.headers.get("host"):
+        await ws.close(code=1008)                      # refuse les connexions venant d'un autre site
         return
+    u = user_from(ws.cookies, ws.headers)
+    sess = sessions.get(sid)
+    if not u or not sess or (sess["uid"] != u["id"] and u["role"] != "admin"):
+        await ws.close(code=1008)
+        return
+    await ws.accept()
     try:
         while True:
             m = json.loads(await ws.receive_text())
             t = m.get("type")
             if t == "pad" and sess["pad"]:
-                sess["pad"].update(m.get("buttons", []), m.get("axes", []))
+                buttons, axes = m.get("buttons", []), m.get("axes", [])
+                sess["pad"].update(buttons, axes)
+                if any(b > 0.5 for b in buttons) or any(abs(a) > 0.3 for a in axes):
+                    sess["last_input"] = time.time()   # une manette au repos n'est pas de l'activite
             elif t == "key":
                 k = to_xkey(m.get("code", ""))
                 if k:
                     xdo(sess, "keydown" if m.get("down") else "keyup", k)
+                    sess["last_input"] = time.time()
             elif t == "mouse":
-                xdo(sess, "mousemove", str(int(m["x"] * W)), str(int(m["y"] * H)))
+                xdo(sess, "mousemove", str(int(m["x"] * sess["w"])), str(int(m["y"] * sess["h"])))
+                sess["last_input"] = time.time()
             elif t == "click":
                 xdo(sess, "mousedown" if m.get("down") else "mouseup", str(m.get("button", 0) + 1))
+                sess["last_input"] = time.time()
             elif t == "wheel":
                 xdo(sess, "click", "5" if m.get("dy", 0) > 0 else "4")
+                sess["last_input"] = time.time()
     except Exception:
         pass
 
 
 @app.delete("/api/sessions/{sid}")
-def stop(sid: str):
-    sess = sessions.pop(sid, None)
-    if not sess:
-        raise HTTPException(404)
-    for p in (sess["engine"], sess["audio"]["proc"], sess["xvfb"]):
-        p.terminate()
-    if sess.get("pad"):
-        sess["pad"].close()
-    shutil.rmtree(f"/tmp/mv-pulse-{sid}", ignore_errors=True)
-    _free_displays.append(sess["num"])
+def stop(sid: str, u: dict = Depends(current_user)):
+    get_session(sid, u)
+    stop_session(sid, "Session arretee")
     return JSONResponse({"stopped": sid})
 
 
-@app.get("/api/saves/{user}")
-def list_saves(user: str):
-    base = DATA / "users" / safe(user)
+# --- fichiers prives (BIOS, firmware, ISO) --------------------------------------
+FILENAME_RE = re.compile(r"[\w.() -]{1,120}")
+
+
+def _checked_name(system_id: str, filename: str) -> None:
+    if system_id not in CATALOG:
+        raise HTTPException(404, "Systeme inconnu")
+    if not FILENAME_RE.fullmatch(filename) or filename.startswith(".") or ".." in filename:
+        raise HTTPException(400, "Nom de fichier invalide")
+
+
+@app.get("/api/files/{system_id}")
+def list_files(system_id: str, u: dict = Depends(current_user)):
+    _checked_name(system_id, "x")
+    d = fw_dir(u, system_id)
+    return [{"name": f.name, "size": f.stat().st_size} for f in sorted(d.glob("*"))
+            if f.is_file() and not f.name.endswith(".part")] if d.is_dir() else []
+
+
+@app.put("/api/files/{system_id}/{filename}")
+async def upload(system_id: str, filename: str, request: Request, u: dict = Depends(current_user)):
+    _checked_name(system_id, filename)
+    d = fw_dir(u, system_id)
+    d.mkdir(parents=True, exist_ok=True)
+    budget = None
+    if PUBLIC and not unlimited(u):
+        used = await asyncio.to_thread(dir_size, user_dir(u))
+        budget = int(quotas.tier_limits(CFG, u["tier"])["disk_gb"] * 1e9) - used
+        if budget <= 0:
+            raise HTTPException(413, "Espace disque plein")
+    tmp, final, written = d / (filename + ".part"), d / filename, 0
+    try:
+        with open(tmp, "wb") as f:
+            async for chunk in request.stream():
+                written += len(chunk)
+                if budget is not None and written > budget:
+                    raise HTTPException(413, "Espace disque insuffisant pour ce fichier")
+                f.write(chunk)
+        os.replace(tmp, final)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return {"name": filename, "size": written}
+
+
+@app.delete("/api/files/{system_id}/{filename}")
+def delete_file(system_id: str, filename: str, u: dict = Depends(current_user)):
+    _checked_name(system_id, filename)
+    f = fw_dir(u, system_id) / filename
+    if not f.is_file():
+        raise HTTPException(404)
+    f.unlink()
+    return {"deleted": filename}
+
+
+@app.get("/api/saves")
+def list_saves(u: dict = Depends(current_user)):
+    base = user_dir(u)
     if not base.is_dir():
         return []
     return [{"system": d.name, "files": sum(1 for f in d.rglob("*") if f.is_file())}
-            for d in sorted(base.iterdir()) if d.is_dir()]
+            for d in sorted(base.iterdir()) if d.is_dir() and d.name != "firmware"]
 
 
 @app.get("/")

@@ -111,12 +111,12 @@ fullscreen_on_startup = true
     return cmd
 
 
-def _vm(system_id: str, saves: Path, fw: Path, cmd: list[str]):
-    """VM Windows/Linux : un disque qcow2 PAR utilisateur, cree a partir de l'ISO fournie."""
+def _vm(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict):
+    """VM Windows/Linux : un disque qcow2 PAR utilisateur (taille selon l'offre : MV_VM_DISK_GB), cree a partir de l'ISO fournie."""
     iso = _first(fw, "*.iso", "*.ISO")
     disk = saves / "disk.qcow2"
     if not disk.exists():
-        subprocess.run(["qemu-img", "create", "-f", "qcow2", str(disk), "64G"], check=True)
+        subprocess.run(["qemu-img", "create", "-f", "qcow2", str(disk), f"{env.get('MV_VM_DISK_GB', '64')}G"], check=True)
     args = [*cmd, "-drive", f"file={disk},if=virtio", "-vga", "std", "-display", "gtk",
             "-device", "qemu-xhci", "-device", "usb-tablet", "-boot", "order=cd,once=d" if iso else "order=c"]
     if iso:
@@ -142,5 +142,5 @@ def prepare(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict) ->
     elif system_id == "xbox":
         cmd = _xbox(home, saves, fw, cmd)
     elif system_id in ("win", "linux"):
-        cmd = _vm(system_id, saves, fw, cmd)
+        cmd = _vm(system_id, saves, fw, cmd, env)
     return cmd, env
