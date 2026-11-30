@@ -23,9 +23,17 @@ docker run --gpus all --device /dev/uinput -p 8000:8000 -v /data:/data multivers
 - `web/index.html` : interface unifiee
 - `docker/Dockerfile` : image de base
 
-## Feuille de route
-1. ~~Manette virtuelle uinput~~ (fait) ; clavier/souris pour VM et Android
-2. Audio (PulseAudio -> Opus/WebRTC) et remplacement du MJPEG par WebRTC
-3. Sauvegardes par utilisateur (cartes memoire, saves, states)
-4. Gestion des ressources et file d'attente de sessions
-5. Moteurs telechargeables/configurables, comptes, multi-machines
+## Fait
+- Manette virtuelle (uinput), clavier, souris, molette
+- Audio (Ogg/Opus, PulseAudio prive par session)
+- Sauvegardes par utilisateur : `/data/users/<user>/<systeme>/` (variable `MV_SAVES` donnee au moteur)
+- Limite de sessions, verification des BIOS/firmwares manquants, `/api/status`
+- Script d'installation des moteurs : `scripts/install-engines.sh` + `engines/sources.env`
+
+## A faire
+1. Configurer chaque moteur pour utiliser `MV_SAVES` et `MV_FIRMWARE` (profils de config par moteur)
+2. WebRTC a la place du MJPEG (latence), encodage GPU (NVENC)
+3. Comptes, authentification, quotas par utilisateur
+4. Telechargement/gestion des moteurs depuis l'interface
+5. Installation du firmware PS3 au premier lancement, ISO Windows et disques de VM
+6. Multi-machines (plusieurs agents derriere une seule interface)

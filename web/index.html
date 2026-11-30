@@ -20,28 +20,32 @@
 <header>MULTIVERSE</header>
 <div id="grid"></div>
 <div id="player">
-  <img id="screen" alt="ecran">
+  <img id="screen" alt="ecran" draggable="false">
+  <audio id="sound" autoplay></audio>
   <div><button id="stop">Arreter la session</button></div>
 </div>
 <script>
 let current=null, ws=null, padTimer=null;
+const USER=(()=>{try{let u=localStorage.getItem('mv-user');if(!u){u='joueur-'+Math.random().toString(36).slice(2,8);localStorage.setItem('mv-user',u)}return u}catch(e){return 'default'}})();
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
 async function load(){
   const list=await (await fetch('/api/systems')).json();
   const g=document.getElementById('grid'); g.innerHTML='';
   list.forEach(s=>{
     const d=document.createElement('div');
     d.className='card'+(s.available?'':' off');
-    d.innerHTML=`<b>${s.name}</b><small>${s.engine} · ${s.kind}${s.experimental?' · experimental':''}</small>`;
+    const warn=s.missing&&s.missing.length?'<small>BIOS/firmware manquant</small>':'';
+    d.innerHTML=`<b>${s.name}</b><small>${s.engine} · ${s.kind}${s.experimental?' · experimental':''}</small>${warn}`;
     d.onclick=()=>start(s.id); g.appendChild(d);
   });
 }
 async function start(id){
-  const r=await fetch('/api/sessions/'+id,{method:'POST'});
+  const r=await fetch('/api/sessions/'+id+'?user='+encodeURIComponent(USER),{method:'POST'});
   if(!r.ok){alert((await r.json()).detail);return}
   current=await r.json();
   document.getElementById('grid').style.display='none';
   document.getElementById('player').style.display='block';
-  setTimeout(()=>document.getElementById('screen').src=current.stream,1500);
+  setTimeout(()=>{document.getElementById('screen').src=current.stream;document.getElementById('sound').src=current.audio},1500);
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+current.input);
   padTimer=setInterval(sendPad,16);
 }
@@ -50,14 +54,24 @@ function sendPad(){
   if(!p||!ws||ws.readyState!==1)return;
   ws.send(JSON.stringify({type:'pad',buttons:p.buttons.map(b=>b.value),axes:p.axes}));
 }
-addEventListener('keydown',e=>ws&&ws.readyState===1&&ws.send(JSON.stringify({type:'key',down:true,code:e.code})));
-addEventListener('keyup',e=>ws&&ws.readyState===1&&ws.send(JSON.stringify({type:'key',down:false,code:e.code})));
+const live=()=>current&&document.getElementById('player').style.display==='block';
+addEventListener('keydown',e=>{if(!live())return;e.preventDefault();send({type:'key',down:true,code:e.code})});
+addEventListener('keyup',e=>{if(!live())return;e.preventDefault();send({type:'key',down:false,code:e.code})});
+const scr=document.getElementById('screen');
+const rel=e=>{const r=scr.getBoundingClientRect();return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}};
+scr.addEventListener('mousemove',e=>live()&&send({type:'mouse',...rel(e)}));
+scr.addEventListener('mousedown',e=>{if(live()){e.preventDefault();send({type:'click',down:true,button:e.button})}});
+scr.addEventListener('mouseup',e=>live()&&send({type:'click',down:false,button:e.button}));
+scr.addEventListener('contextmenu',e=>e.preventDefault());
+scr.addEventListener('wheel',e=>{if(live()){e.preventDefault();send({type:'wheel',dy:e.deltaY})}},{passive:false});
 document.getElementById('stop').onclick=async()=>{
   clearInterval(padTimer); if(ws)ws.close();
   await fetch('/api/sessions/'+current.session,{method:'DELETE'});
   document.getElementById('player').style.display='none';
   document.getElementById('grid').style.display='grid';
   document.getElementById('screen').src='';
+  document.getElementById('sound').removeAttribute('src');
+  current=null; load();
 };
 load();
 </script>
