@@ -47,8 +47,16 @@ Chacun peut heberger MULTIVERSE sur son propre RunPod en mode `selfhost` : aucun
 | Qualite | 720p / 30 i/s | 1080p / 60 i/s |
 | Priorite CPU | basse | normale |
 
-**Quand la machine est chargee :** les dernieres places (`premium_reserved`) sont reservees au premium, et si tout est plein
-un compte premium prend la place de la session gratuite la plus ancienne (le joueur est prevenu). Un admin n'a aucun quota.
+### Charge de la machine (points)
+Une session ne coute pas pareil selon le systeme : la machine a une **capacite en points** (`capacity`, 8 par defaut) et
+chaque systeme a un **poids** (`weights`) : PS1 = 1, PS2 = 2, Xbox = 3, **PS3 = 4**, Windows (VM) = 4...
+Avec les valeurs par defaut, **deux PS3 = 8/8 = 100 % de la machine**. Ces poids sont des estimations : a calibrer
+apres tes tests avec le vrai CPU/GPU de ton pod (RPCS3 est surtout limite par le CPU).
+
+**Quand la machine est chargee :** `premium_reserved` points sont reserves au premium (un compte gratuit ne peut pas
+les utiliser, et un systeme trop lourd pour la part gratuite lui est refuse). Si tout est plein, un compte premium prend la
+place des sessions gratuites les plus anciennes, autant que necessaire (les joueurs sont prevenus). Un admin n'a aucun quota.
+En auto-heberge, aucun budget de charge (seulement `MV_MAX_SESSIONS`), sauf si tu definis `MV_CAPACITY`.
 
 ## Demarrage
 ```bash
@@ -60,13 +68,22 @@ docker run --gpus all --device /dev/uinput -p 8000:8000 -v /data:/data \
   -e MV_MODE=public -e MV_SECRET="$(openssl rand -hex 32)" multiverse
 # ouvrir http://<ip>:8000  (en public : toujours derriere HTTPS, le proxy RunPod le fournit)
 ```
-Variables : `MV_MODE`, `MV_SECRET`, `MV_OPEN_REGISTRATION` (0 = inscriptions fermees), `MV_MAX_SESSIONS`, `MV_DATA`.
+Variables : `MV_MODE`, `MV_SECRET`, `MV_OPEN_REGISTRATION` (0 = inscriptions fermees), `MV_MAX_SESSIONS`, `MV_CAPACITY`, `MV_DATA`,
+`MV_ISOLATE=1` (isolation aussi en auto-heberge), `MV_ALLOW_PARTIAL_ISOLATION=1`, `MV_ALLOW_UNISOLATED=1` (voir Securite).
 
 ## Securite (mode public)
 - Mots de passe haches (scrypt), jetons signes (HMAC) en cookie `HttpOnly` + `SameSite=Lax`, anti force brute par compte.
 - Chaque session n'est accessible qu'a son proprietaire (ou a un admin) ; WebSocket verifiee (origine + compte).
 - Le secret n'est jamais transmis aux moteurs.
-- **Pas encore fait** : un conteneur isole par session avec reseau coupe (obligatoire avant d'ouvrir les VM au public).
+- **Isolation des sessions** (`agent/sandbox.py`), testee au demarrage de l'agent (`/api/status` -> `isolation`) :
+  1. **Ecran X11 a cookie** : une session ne peut pas voir ni piloter l'ecran d'une autre.
+  2. **Reseau coupe** : aucun acces Internet depuis un moteur ou une VM (pas de minage, pas d'attaque depuis ton IP).
+  3. **Fichiers caches** (bubblewrap) : le moteur ne voit que le dossier de son joueur, pas `/data` (comptes, secret, autres joueurs).
+  Les sessions publiques exigent `bwrap`. Sans lui, **elles sont refusees** (echec ferme). Un fallback reseau seul existe
+  (`MV_ALLOW_PARTIAL_ISOLATION=1`) mais laisse `/data` lisible : a eviter en public.
+  Si ton hebergeur interdit les namespaces (a verifier sur RunPod), l'isolation par bwrap sera indisponible : il faudra alors
+  une isolation par utilisateur systeme (uid) ou un hote different pour les sessions publiques.
+- Un firmware envoye par un joueur est installe dans le bac a sable aussi.
 
 ## Structure
 - `engines/catalog.json` : systemes, moteurs, commandes de lancement (a verifier selon les versions)
@@ -87,7 +104,8 @@ Variables : `MV_MODE`, `MV_SECRET`, `MV_OPEN_REGISTRATION` (0 = inscriptions fer
 
 ## A faire
 1. Integrer progressivement les moteurs encore marques `catalog_only` et valider leurs commandes/options sur les versions installees.
-2. **Isolation** : un conteneur par session, reseau coupe par defaut (avant d'ouvrir les VM au public)
+2. **Valider l'isolation sur ton pod** (`GET /api/status` doit afficher `"isolation": "bwrap"`) : bwrap n'a pas pu etre teste ici
+   (les moteurs doivent aussi fonctionner sans reseau ni lecture de `/data`)
 3. Valider les cles de config de `agent/profiles.py` sur les vraies versions des moteurs (premier test)
 4. WebRTC a la place du MJPEG (latence), encodage GPU (NVENC)
 5. Arret automatique du pod quand personne n'est connecte (economie RunPod) et paiement du premium

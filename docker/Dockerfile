@@ -2,7 +2,7 @@ FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
 ENV DEBIAN_FRONTEND=noninteractive MV_DATA=/data
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 python3-pip xvfb xdotool ffmpeg pulseaudio x11-utils mesa-vulkan-drivers libvulkan1 \
-    wine64 qemu-system-x86 \
+    wine64 qemu-system-x86 bubblewrap util-linux \
   && rm -rf /var/lib/apt/lists/*
 RUN pip3 install --no-cache-dir fastapi "uvicorn[standard]" evdev
 WORKDIR /app

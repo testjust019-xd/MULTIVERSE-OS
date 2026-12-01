@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import quotas
+from . import quotas, sandbox
 from .accounts import TOKEN_TTL, Accounts
 from .keymap import to_xkey
 from .profiles import prepare
@@ -31,7 +31,27 @@ OPEN_REGISTRATION = os.environ.get("MV_OPEN_REGISTRATION", "1") == "1"
 CFG = quotas.load(ROOT / "quotas.json")
 if os.environ.get("MV_MAX_SESSIONS"):
     CFG["max_sessions"] = int(os.environ["MV_MAX_SESSIONS"])
+if os.environ.get("MV_CAPACITY"):
+    CFG["capacity"] = int(os.environ["MV_CAPACITY"])
+elif not PUBLIC:
+    CFG["capacity"] = 10**6   # auto-heberge : seul le nombre max de sessions s'applique, pas de budget de charge
 MAX_SESSIONS = CFG["max_sessions"]
+
+# Isolation des sessions : toujours en mode public ; en auto-heberge seulement si MV_ISOLATE=1
+ISOLATE = PUBLIC or os.environ.get("MV_ISOLATE") == "1"
+ISOLATION = sandbox.probe() if ISOLATE else None
+ALLOW_PARTIAL = os.environ.get("MV_ALLOW_PARTIAL_ISOLATION") == "1"
+ALLOW_NONE = os.environ.get("MV_ALLOW_UNISOLATED") == "1"
+
+
+def isolation_error() -> str | None:
+    """None = on peut lancer des sessions ; sinon, le message a montrer (securite : echec ferme)."""
+    if not ISOLATE or ISOLATION == "bwrap" or ALLOW_NONE:
+        return None
+    if ISOLATION in ("unshare", "unshare-user") and ALLOW_PARTIAL:
+        return None
+    return ("Isolation indisponible sur ce serveur : les sessions sont desactivees par securite. "
+            "Installe bubblewrap (voir README) ou, a tes risques, MV_ALLOW_PARTIAL_ISOLATION=1.")
 
 LOCAL_USER = {"id": 0, "username": "local", "role": "admin", "tier": "premium", "disabled": 0}
 LOCK = threading.RLock()
@@ -156,7 +176,7 @@ def login_response(request: Request, user: dict) -> JSONResponse:
 
 
 def view(s: dict) -> dict:
-    return {k: s[k] for k in ("sid", "uid", "tier", "started", "last_input", "unlimited")}
+    return {k: s[k] for k in ("sid", "uid", "tier", "started", "last_input", "unlimited", "weight")}
 
 
 def me_payload(u: dict | None) -> dict:
@@ -195,6 +215,7 @@ def stop_session(sid: str, reason: str = "Session terminee") -> bool:
     if sess.get("pad"):
         sess["pad"].close()
     shutil.rmtree(f"/tmp/mv-pulse-{sid}", ignore_errors=True)
+    Path(f"/tmp/mv-xauth-{sid}").unlink(missing_ok=True)
     return True
 
 
@@ -353,7 +374,10 @@ def systems(u: dict = Depends(current_user)):
 
 @app.get("/api/status")
 def status():
+    load = sum(x["weight"] for x in sessions.values())
     return {"mode": "public" if PUBLIC else "selfhost", "sessions": len(sessions), "max": MAX_SESSIONS,
+            "load": load, "capacity": None if CFG["capacity"] >= 10**6 else CFG["capacity"],
+            "isolation": ISOLATION if ISOLATE else "off", "isolation_ok": isolation_error() is None,
             "kvm": has_kvm(), "free_disk_gb": round(shutil.disk_usage(DATA if DATA.exists() else "/").free / 1e9, 1)}
 
 
@@ -371,9 +395,13 @@ def start(system_id: str, u: dict = Depends(current_user)):
     if s["kind"] == "vm" and not has_kvm():
         raise HTTPException(409, "KVM indisponible sur cette machine")
     unl = unlimited(u)
+    err = isolation_error()
+    if err:
+        raise HTTPException(503, err)
+    weight = quotas.weight_of(CFG, system_id)
     with LOCK:
         decision = quotas.admit(CFG, [view(x) for x in sessions.values()], u["id"], u["tier"],
-                                ACCOUNTS.used_today(u["id"]) if PUBLIC else 0, unl)
+                                ACCOUNTS.used_today(u["id"]) if PUBLIC else 0, unl, weight)
         if not decision.ok:
             raise HTTPException(decision.status, decision.reason)
         if not _free_displays and not decision.evict:
@@ -385,8 +413,8 @@ def start(system_id: str, u: dict = Depends(current_user)):
         miss = missing_files(fw, s["needs"])
         if miss:
             raise HTTPException(412, "Fichiers requis manquants (BIOS/firmware/ISO) : envoie-les d'abord")
-        if decision.evict:  # on ne coupe quelqu'un qu'une fois certain que la session va demarrer
-            stop_session(decision.evict, "Session interrompue : place prioritaire pour un compte premium")
+        for old in decision.evict:  # on ne coupe quelqu'un qu'une fois certain que la session va demarrer
+            stop_session(old, "Session interrompue : place prioritaire pour un compte premium")
 
         prof = quotas.profile(CFG, u["tier"], unl)
         w, h = (int(x) for x in prof["resolution"].split("x"))
@@ -394,29 +422,61 @@ def start(system_id: str, u: dict = Depends(current_user)):
         num = _free_displays.pop(0)
         display = f":{num}"
         saves = udir / system_id                      # saves, cartes memoire, states
-        saves.mkdir(parents=True, exist_ok=True)
-        base_env = {**os.environ, "DISPLAY": display, "MV_FIRMWARE": str(fw), "MV_SAVES": str(saves),
-                    "MV_VM_DISK_GB": str(prof["vm_disk_gb"])}
-        base_env.pop("MV_SECRET", None)               # le secret ne doit jamais atteindre un moteur
-        xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{prof['resolution']}x24"])
-        audio = start_audio(sid, base_env)
-        env = {**base_env, "PULSE_SERVER": audio["server"]}
-        cmd = s["cmd"]
-        try:  # config du moteur : BIOS/firmware, saves et vrai menu de la console
-            cmd, env = prepare(system_id, saves, fw, s["cmd"], env)
-        except Exception as exc:
-            print(f"[multiverse] profil {system_id} non applique: {exc}")
-        pad = None
-        if VirtualPad:  # la manette doit exister AVANT le moteur
-            try:
-                pad = VirtualPad(f"MULTIVERSE Pad {sid}")
+        xauth = Path(f"/tmp/mv-xauth-{sid}")
+        procs: list = []                              # processus a arreter si le lancement echoue
+        try:
+            saves.mkdir(parents=True, exist_ok=True)
+            sandbox.write_xauthority(xauth, secrets.token_bytes(16))   # cookie X11 propre a la session
+            base_env = {**os.environ, "DISPLAY": display, "XAUTHORITY": str(xauth), "MV_FIRMWARE": str(fw),
+                        "MV_SAVES": str(saves), "MV_VM_DISK_GB": str(prof["vm_disk_gb"])}
+            base_env.pop("MV_SECRET", None)           # le secret ne doit jamais atteindre un moteur
+            xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", f"{prof['resolution']}x24",
+                                     "-auth", str(xauth), "-nolisten", "tcp"])
+            procs.append(xvfb)
+            audio = start_audio(sid, base_env)
+            procs.append(audio["proc"])
+            env = {**base_env, "PULSE_SERVER": audio["server"]}
+            xsock, psock = Path(f"/tmp/.X11-unix/X{num}"), Path(f"/tmp/mv-pulse-{sid}/native")
+            for _ in range(50):                       # l'ecran et le son doivent exister avant le moteur
+                if xsock.exists() and psock.exists():
+                    break
+                time.sleep(0.1)
+            keep = [str(xsock), str(psock.parent), str(xauth)]
+            if not str(fw).startswith(str(udir)):     # auto-heberge : firmware partage hors du dossier joueur
+                keep.append(str(fw))
+
+            def wrap(c: list[str]) -> list[str]:
+                return sandbox.wrap(ISOLATION, c, data_dir=DATA, user_dir=udir, keep=keep) if ISOLATE else c
+
+            cmd = s["cmd"]
+            try:  # config du moteur : BIOS/firmware, saves et vrai menu de la console
+                cmd, env = prepare(system_id, saves, fw, s["cmd"], env, wrap)
             except Exception as exc:
-                print(f"[multiverse] manette virtuelle indisponible: {exc}")
-        nice = prof["nice"]
-        engine = subprocess.Popen(cmd, env=env, preexec_fn=(lambda: os.nice(nice)) if nice else None)
+                print(f"[multiverse] profil {system_id} non applique: {exc}")
+            pad = None
+            if VirtualPad:  # la manette doit exister AVANT le moteur
+                try:
+                    pad = VirtualPad(f"MULTIVERSE Pad {sid}")
+                except Exception as exc:
+                    print(f"[multiverse] manette virtuelle indisponible: {exc}")
+            nice = prof["nice"]
+            engine = subprocess.Popen(wrap(cmd), env=env, preexec_fn=(lambda: os.nice(nice)) if nice else None)
+        except Exception as exc:
+            for p in procs:
+                try:
+                    p.terminate()
+                except Exception:
+                    pass
+            _free_displays.append(num)
+            shutil.rmtree(f"/tmp/mv-pulse-{sid}", ignore_errors=True)
+            xauth.unlink(missing_ok=True)
+            if isinstance(exc, HTTPException):
+                raise
+            print(f"[multiverse] demarrage de {system_id} impossible: {exc!r}")
+            raise HTTPException(500, "Impossible de demarrer la session")
         now = time.time()
         sessions[sid] = {"sid": sid, "system": system_id, "uid": u["id"], "username": u["username"],
-                         "tier": u["tier"], "unlimited": unl, "num": num, "display": display,
+                         "tier": u["tier"], "unlimited": unl, "weight": weight, "num": num, "display": display,
                          "res": prof["resolution"], "fps": prof["fps"], "w": w, "h": h, "env": env,
                          "xvfb": xvfb, "audio": audio, "engine": engine, "pad": pad,
                          "started": now, "last_input": now, "last_tick": now}
@@ -442,7 +502,7 @@ async def stream(sid: str, u: dict = Depends(current_user)):
     ff = await asyncio.create_subprocess_exec(
         "ffmpeg", "-loglevel", "error", "-f", "x11grab", "-framerate", sess["fps"],
         "-video_size", sess["res"], "-i", sess["display"], "-f", "mpjpeg", "-q:v", "6", "-",
-        stdout=asyncio.subprocess.PIPE)
+        stdout=asyncio.subprocess.PIPE, env=sess["env"])
 
     async def gen():
         try:

@@ -1,12 +1,18 @@
 """Regles d'acces : quotas par offre (free / premium), places reservees et priorite.
 Logique pure (sans FastAPI) pour rester facile a tester. Ignoree en mode auto-heberge."""
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 DEFAULT = {
-    "max_sessions": 4,
-    "premium_reserved": 1,
+    "max_sessions": 8,
+    "capacity": 8,            # points de charge de la machine (voir "weights")
+    "premium_reserved": 2,    # points reserves au premium (les comptes free ne peuvent pas les utiliser)
+    # Cout d'une session selon le systeme : une PS3 pese 4 fois plus qu'une PS1.
+    # A CALIBRER apres tes tests sur ton pod (CPU/GPU reels).
+    "weights": {"default": 2, "nes": 1, "snes": 1, "gb": 1, "gba": 1, "n64": 1, "ds": 1, "ps1": 1,
+                "psp": 2, "ps2": 2, "gc": 2, "wii": 2, "3ds": 2, "vita": 2, "android": 2, "wine": 2,
+                "linux": 2, "xbox": 3, "ps3": 4, "x360": 4, "wiiu": 4, "switch": 4, "win": 4, "ps4": 5},
     "tiers": {
         "free": {"max_concurrent": 1, "max_session_min": 60, "idle_min": 10, "daily_min": 120,
                  "disk_gb": 10, "vm_disk_gb": 20, "resolution": "1280x720", "fps": 30, "nice": 10},
@@ -23,12 +29,20 @@ def load(path: Path) -> dict:
     except (OSError, ValueError):
         return cfg
     for k, v in user.items():
-        if k == "tiers":
+        if k in ("tiers", "weights"):
             for name, vals in v.items():
-                cfg["tiers"].setdefault(name, {}).update(vals)
+                if k == "tiers":
+                    cfg["tiers"].setdefault(name, {}).update(vals)
+                else:
+                    cfg["weights"][name] = vals
         elif not k.startswith("_"):
             cfg[k] = v
     return cfg
+
+
+def weight_of(cfg: dict, system_id: str) -> int:
+    w = cfg["weights"]
+    return int(w.get(system_id, w.get("default", 2)))
 
 
 def tier_limits(cfg: dict, tier: str) -> dict:
@@ -46,15 +60,16 @@ def profile(cfg: dict, tier: str, unlimited: bool = False) -> dict:
 class Decision:
     ok: bool
     reason: str = ""
-    evict: str | None = None   # id d'une session gratuite a couper pour faire de la place
+    evict: list = field(default_factory=list)   # sessions gratuites a couper (les plus anciennes d'abord)
     status: int = 200
 
 
 def admit(cfg: dict, active: list[dict], uid: int, tier: str, used_today_s: float,
-          unlimited: bool = False) -> Decision:
-    """active : [{sid, uid, tier, started, unlimited}, ...]"""
+          unlimited: bool = False, weight: int = 1) -> Decision:
+    """active : [{sid, uid, tier, started, unlimited, weight}, ...] ; weight = cout de la nouvelle session."""
     lim = tier_limits(cfg, tier)
-    total, mx = len(active), cfg["max_sessions"]
+    cap, mx = cfg["capacity"], cfg["max_sessions"]
+    load = sum(s.get("weight", 1) for s in active)
     if not unlimited:
         mine = sum(1 for s in active if s["uid"] == uid)
         if mine >= lim["max_concurrent"]:
@@ -63,15 +78,29 @@ def admit(cfg: dict, active: list[dict], uid: int, tier: str, used_today_s: floa
         if used_today_s >= lim["daily_min"] * 60:
             return Decision(False, "Ton temps de jeu du jour est epuise. Reviens demain "
                                    "ou passe en premium.", status=429)
-    evictable = [s for s in active if s["tier"] == "free" and not s["unlimited"]]
+
+    def fits(load_: int, count_: int) -> bool:
+        return load_ + weight <= cap and count_ + 1 <= mx
+
     if unlimited or tier == "premium":
-        if total >= mx:
-            if evictable:  # le premium prend la place de la session gratuite la plus ancienne
-                return Decision(True, evict=min(evictable, key=lambda s: s["started"])["sid"])
-            return Decision(False, "Serveur plein, reessaie dans quelques minutes.", status=503)
-        return Decision(True)
-    cap = mx - cfg["premium_reserved"]  # les derniere places sont reservees au premium
-    if total >= mx or len(evictable) >= cap:
+        evict, load_, count_ = [], load, len(active)
+        evictable = sorted((s for s in active if s["tier"] == "free" and not s["unlimited"]),
+                           key=lambda s: s["started"])
+        for s in evictable:                # le premium prend la place des sessions gratuites les plus anciennes
+            if fits(load_, count_):
+                break
+            evict.append(s["sid"])
+            load_ -= s.get("weight", 1)
+            count_ -= 1
+        if fits(load_, count_):
+            return Decision(True, evict=evict)
+        return Decision(False, "Serveur plein, reessaie dans quelques minutes.", status=503)
+
+    free_cap = cap - cfg["premium_reserved"]   # les derniers points sont reserves au premium
+    if weight > free_cap:
+        return Decision(False, "Ce systeme est trop lourd pour l'offre gratuite sur cette instance : "
+                               "il est reserve au premium.", status=403)
+    if load + weight > free_cap or len(active) + 1 > mx:
         return Decision(False, "Serveur charge : les dernieres places sont reservees au premium. "
                                "Reessaie dans quelques minutes.", status=503)
     return Decision(True)

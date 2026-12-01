@@ -14,7 +14,7 @@ apt-get update
 apt-get install -y --no-install-recommends \
   xdotool xvfb ffmpeg pulseaudio x11-utils curl ca-certificates \
   mesa-vulkan-drivers libvulkan1 libfuse2 qemu-system-x86 qemu-utils \
-  wine64
+  wine64 bubblewrap util-linux
 
 # Les moteurs facultatifs sont installes seulement si le paquet existe dans les depots actifs.
 install_optional_package() {

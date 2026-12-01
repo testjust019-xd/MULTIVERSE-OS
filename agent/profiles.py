@@ -81,12 +81,12 @@ def _dolphin(home: Path, saves: Path, fw: Path, cmd: list[str], wii: bool):
     return [*cmd, "-u", str(user)]
 
 
-def _ps3(home: Path, saves: Path, fw: Path, cmd: list[str], env: dict):
+def _ps3(home: Path, saves: Path, fw: Path, cmd: list[str], env: dict, wrap):
     pup = _first(fw, "PS3UPDAT.PUP", "*.PUP", "*.pup")
     marker = home / ".mv_fw_installed"
     if pup and not marker.exists():
         # Installation unique du firmware, dans la config de CET utilisateur.
-        r = subprocess.run([cmd[0], "--installfw", str(pup)], timeout=900,
+        r = subprocess.run(wrap([cmd[0], "--installfw", str(pup)]), timeout=900,
                            env=env, capture_output=True)
         if r.returncode == 0:
             marker.write_text(pup.name)
@@ -124,7 +124,8 @@ def _vm(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict):
     return args
 
 
-def prepare(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict) -> tuple[list[str], dict]:
+def prepare(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict,
+            wrap=lambda c: c) -> tuple[list[str], dict]:
     """Retourne (commande finale, environnement final) pour ce systeme et cet utilisateur."""
     home = saves / "home"
     home.mkdir(parents=True, exist_ok=True)
@@ -138,7 +139,7 @@ def prepare(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict) ->
     elif system_id in ("gc", "wii"):
         cmd = _dolphin(home, saves, fw, cmd, wii=system_id == "wii")
     elif system_id == "ps3":
-        cmd = _ps3(home, saves, fw, cmd, env)
+        cmd = _ps3(home, saves, fw, cmd, env, wrap)
     elif system_id == "xbox":
         cmd = _xbox(home, saves, fw, cmd)
     elif system_id in ("win", "linux"):
