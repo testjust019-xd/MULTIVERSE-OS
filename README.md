@@ -26,6 +26,17 @@ Les champs `status` indiquent la maturite generale : `stable`, `variable`, `avai
 
 Aucun BIOS, firmware, jeu, cle ou image proprietaire n'est fourni par MULTIVERSE. L'utilisateur doit fournir ses propres fichiers obtenus legalement.
 
+### PS4 (shadPS4, experimental)
+- **Pas de menu PS4** : contrairement a la PS2/PS3, il n'existe pas de dashboard PS4 emule. Le moteur lance directement un jeu :
+  `shadps4 --fullscreen true -g <games/<nom>/eboot.bin>`. L'interface propose donc un **choix de jeu** parmi ceux envoyes par le joueur.
+- **Fichiers du joueur** (dans son espace prive, ou `/data/firmware/ps4/` en auto-heberge) :
+  `games/<nom du jeu>/eboot.bin` (+ le reste du dossier du jeu) et `sys_modules/*.sprx` (modules systeme extraits de **sa propre** PS4).
+- Le projet shadPS4 est jeune : beaucoup de jeux ne fonctionnent pas ou mal ; consulte sa liste de compatibilite.
+- Poids de charge eleve (5 points sur 8 par defaut) : une session PS4 occupe l'essentiel d'une machine.
+- Envoi d'un dossier de jeu : `PUT /api/files/ps4/games/<nom>/<chemin du fichier>` (sous-dossiers autorises, 6 niveaux max),
+  `GET /api/games/ps4` liste les jeux, `DELETE /api/files/ps4/games/<nom>` supprime un jeu entier.
+- Installation du moteur : renseigne `SHADPS4_URL` dans `engines/sources.env` (AppImage officielle) puis `scripts/install-engines.sh`.
+
 ## Deux modes
 | | `selfhost` (defaut) | `public` |
 |---|---|---|

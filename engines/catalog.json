@@ -37,10 +37,10 @@
       "engine": "shadps4",
       "kind": "container",
       "status": "experimental",
-      "catalog_only": true,
-      "boot_menu": "Support experimental, compatibilite limitee",
-      "cmd": [],
-      "needs": ["firmware"]
+      "boot_menu": "Pas de menu PS4 emule : le moteur lance directement un jeu (dossier avec eboot.bin)",
+      "cmd": ["shadps4", "--fullscreen", "true"],
+      "needs": ["firmware"],
+      "needs_game": true
     },
     "ps5": {
       "name": "PlayStation 5",

@@ -58,10 +58,11 @@ install_appimage pcsx2 "${PCSX2_URL:-}" pcsx2-qt
 install_appimage duckstation "${DUCKSTATION_URL:-}" duckstation-qt
 install_appimage rpcs3 "${RPCS3_URL:-}" rpcs3
 install_appimage xemu "${XEMU_URL:-}" xemu
+install_appimage shadps4 "${SHADPS4_URL:-}" shadps4
 
 echo
 echo "== Verification des binaires =="
-for binary in duckstation-qt pcsx2-qt rpcs3 dolphin-emu xemu ppsspp retroarch qemu-system-x86_64; do
+for binary in duckstation-qt pcsx2-qt rpcs3 dolphin-emu xemu shadps4 ppsspp retroarch qemu-system-x86_64; do
   if command -v "$binary" >/dev/null 2>&1; then
     printf 'OK      %s -> %s\n' "$binary" "$(command -v "$binary")"
   else

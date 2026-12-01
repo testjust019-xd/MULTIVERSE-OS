@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
 
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -382,7 +382,7 @@ def status():
 
 
 @app.post("/api/sessions/{system_id}")
-def start(system_id: str, u: dict = Depends(current_user)):
+def start(system_id: str, game: str | None = Query(None), u: dict = Depends(current_user)):
     s = CATALOG.get(system_id)
     if not s:
         raise HTTPException(404, "Systeme inconnu")
@@ -413,6 +413,11 @@ def start(system_id: str, u: dict = Depends(current_user)):
         miss = missing_files(fw, s["needs"])
         if miss:
             raise HTTPException(412, "Fichiers requis manquants (BIOS/firmware/ISO) : envoie-les d'abord")
+        if s.get("needs_game"):  # ex. PS4 : pas de menu, on lance un jeu precis
+            if not game or not SEGMENT_RE.fullmatch(game) or game.startswith("."):
+                raise HTTPException(400, "Choisis un jeu a lancer")
+            if not (fw / "games" / game / "eboot.bin").is_file():
+                raise HTTPException(412, "Jeu introuvable : envoie le dossier du jeu (avec eboot.bin) dans games/")
         for old in decision.evict:  # on ne coupe quelqu'un qu'une fois certain que la session va demarrer
             stop_session(old, "Session interrompue : place prioritaire pour un compte premium")
 
@@ -450,7 +455,7 @@ def start(system_id: str, u: dict = Depends(current_user)):
 
             cmd = s["cmd"]
             try:  # config du moteur : BIOS/firmware, saves et vrai menu de la console
-                cmd, env = prepare(system_id, saves, fw, s["cmd"], env, wrap)
+                cmd, env = prepare(system_id, saves, fw, s["cmd"], env, wrap, game)
             except Exception as exc:
                 print(f"[multiverse] profil {system_id} non applique: {exc}")
             pad = None
@@ -584,37 +589,83 @@ def stop(sid: str, u: dict = Depends(current_user)):
     return JSONResponse({"stopped": sid})
 
 
-# --- fichiers prives (BIOS, firmware, ISO) --------------------------------------
-FILENAME_RE = re.compile(r"[\w.() -]{1,120}")
+# --- fichiers prives (BIOS, firmware, ISO, dossiers de jeux) --------------------
+SEGMENT_RE = re.compile(r"[\w.() -]{1,120}")
+_size_cache: dict[str, tuple[float, int]] = {}
 
 
-def _checked_name(system_id: str, filename: str) -> None:
+def _rel_path(system_id: str, rel: str) -> str:
+    """Chemin relatif valide : sous-dossiers autorises (jusqu'a 6 niveaux), jamais de '..' ni de fichier cache."""
     if system_id not in CATALOG:
         raise HTTPException(404, "Systeme inconnu")
-    if not FILENAME_RE.fullmatch(filename) or filename.startswith(".") or ".." in filename:
-        raise HTTPException(400, "Nom de fichier invalide")
+    parts = rel.split("/")
+    if len(parts) > 6 or any(not SEGMENT_RE.fullmatch(p) or p.startswith(".") or ".." in p for p in parts):
+        raise HTTPException(400, "Chemin de fichier invalide")
+    return rel
+
+
+def _target(u: dict, system_id: str, rel: str) -> tuple[Path, Path]:
+    base = fw_dir(u, system_id)
+    target = base.joinpath(*rel.split("/"))
+    if not target.resolve().is_relative_to(base.resolve()):
+        raise HTTPException(400, "Chemin de fichier invalide")
+    return base, target
+
+
+async def used_bytes(u: dict) -> int:
+    """Espace utilise par le joueur, mis en cache 60 s (un jeu = des milliers d'envois successifs)."""
+    hit = _size_cache.get(u["username"])
+    if hit and time.time() - hit[0] < 60:
+        return hit[1]
+    n = await asyncio.to_thread(dir_size, user_dir(u))
+    _size_cache[u["username"]] = (time.time(), n)
+    return n
 
 
 @app.get("/api/files/{system_id}")
 def list_files(system_id: str, u: dict = Depends(current_user)):
-    _checked_name(system_id, "x")
+    _rel_path(system_id, "x")
     d = fw_dir(u, system_id)
-    return [{"name": f.name, "size": f.stat().st_size} for f in sorted(d.glob("*"))
-            if f.is_file() and not f.name.endswith(".part")] if d.is_dir() else []
+    if not d.is_dir():
+        return []
+    out = []
+    for f in sorted(d.iterdir()):
+        if f.name.endswith(".part"):
+            continue
+        if f.is_file():
+            out.append({"name": f.name, "size": f.stat().st_size, "dir": False})
+        elif f.is_dir():
+            n = size = 0
+            for root, _, names in os.walk(f):
+                for name in names:
+                    n += 1
+                    size += os.lstat(os.path.join(root, name)).st_size
+            out.append({"name": f.name, "size": size, "files": n, "dir": True})
+    return out
 
 
-@app.put("/api/files/{system_id}/{filename}")
+@app.get("/api/games/{system_id}")
+def list_games(system_id: str, u: dict = Depends(current_user)):
+    """Jeux lancables directement (systemes sans menu, ex. PS4) : games/<nom>/eboot.bin."""
+    _rel_path(system_id, "x")
+    g = fw_dir(u, system_id) / "games"
+    if not g.is_dir():
+        return []
+    return sorted(d.name for d in g.iterdir() if d.is_dir() and (d / "eboot.bin").is_file())
+
+
+@app.put("/api/files/{system_id}/{filename:path}")
 async def upload(system_id: str, filename: str, request: Request, u: dict = Depends(current_user)):
-    _checked_name(system_id, filename)
-    d = fw_dir(u, system_id)
-    d.mkdir(parents=True, exist_ok=True)
-    budget = None
+    _rel_path(system_id, filename)
+    base, final = _target(u, system_id, filename)
+    final.parent.mkdir(parents=True, exist_ok=True)
+    budget, used = None, 0
     if PUBLIC and not unlimited(u):
-        used = await asyncio.to_thread(dir_size, user_dir(u))
+        used = await used_bytes(u)
         budget = int(quotas.tier_limits(CFG, u["tier"])["disk_gb"] * 1e9) - used
         if budget <= 0:
             raise HTTPException(413, "Espace disque plein")
-    tmp, final, written = d / (filename + ".part"), d / filename, 0
+    tmp, written = final.with_name(final.name + ".part"), 0
     try:
         with open(tmp, "wb") as f:
             async for chunk in request.stream():
@@ -626,16 +677,22 @@ async def upload(system_id: str, filename: str, request: Request, u: dict = Depe
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+    if u["username"] in _size_cache:
+        _size_cache[u["username"]] = (_size_cache[u["username"]][0], used + written)
     return {"name": filename, "size": written}
 
 
-@app.delete("/api/files/{system_id}/{filename}")
+@app.delete("/api/files/{system_id}/{filename:path}")
 def delete_file(system_id: str, filename: str, u: dict = Depends(current_user)):
-    _checked_name(system_id, filename)
-    f = fw_dir(u, system_id) / filename
-    if not f.is_file():
+    _rel_path(system_id, filename)
+    _, target = _target(u, system_id, filename)
+    if target.is_dir():
+        shutil.rmtree(target)           # supprime un dossier de jeu entier
+    elif target.is_file():
+        target.unlink()
+    else:
         raise HTTPException(404)
-    f.unlink()
+    _size_cache.pop(u["username"], None)
     return {"deleted": filename}
 
 

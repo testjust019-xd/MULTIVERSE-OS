@@ -95,6 +95,24 @@ def _ps3(home: Path, saves: Path, fw: Path, cmd: list[str], env: dict, wrap):
     return cmd
 
 
+def _ps4(home: Path, saves: Path, fw: Path, cmd: list[str], game: str | None):
+    """shadPS4 : il n'existe PAS de menu PS4 emule, le moteur lance directement un jeu.
+    Syntaxe documentee par le projet : shadPS4 --fullscreen true -g <dossier CUSAxxxxx | chemin de l'eboot.bin>.
+    Les modules systeme (sys_modules) doivent venir d'une PS4 que l'utilisateur possede ; on les relie au
+    dossier de donnees du moteur (emplacement a valider au premier test selon la version)."""
+    if not game:
+        raise ValueError("aucun jeu choisi")
+    eboot = fw / "games" / game / "eboot.bin"
+    if not eboot.is_file():
+        raise ValueError(f"eboot.bin introuvable pour {game}")
+    mods = fw / "sys_modules"
+    link = home / ".local/share/shadPS4/sys_modules"
+    if mods.is_dir() and not link.exists():
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(mods, target_is_directory=True)
+    return [*cmd, "-g", str(eboot)]
+
+
 def _xbox(home: Path, saves: Path, fw: Path, cmd: list[str]):
     boot = _first(fw, "mcpx*.bin", "*mcpx*.bin", "*boot*.bin")
     flash = _first(fw, "bios*.bin", "*flash*.bin", "Complex*.bin", "*.bin")
@@ -125,7 +143,7 @@ def _vm(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict):
 
 
 def prepare(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict,
-            wrap=lambda c: c) -> tuple[list[str], dict]:
+            wrap=lambda c: c, game: str | None = None) -> tuple[list[str], dict]:
     """Retourne (commande finale, environnement final) pour ce systeme et cet utilisateur."""
     home = saves / "home"
     home.mkdir(parents=True, exist_ok=True)
@@ -140,6 +158,8 @@ def prepare(system_id: str, saves: Path, fw: Path, cmd: list[str], env: dict,
         cmd = _dolphin(home, saves, fw, cmd, wii=system_id == "wii")
     elif system_id == "ps3":
         cmd = _ps3(home, saves, fw, cmd, env, wrap)
+    elif system_id == "ps4":
+        cmd = _ps4(home, saves, fw, cmd, game)
     elif system_id == "xbox":
         cmd = _xbox(home, saves, fw, cmd)
     elif system_id in ("win", "linux"):

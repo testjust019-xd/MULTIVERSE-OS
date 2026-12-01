@@ -388,7 +388,17 @@ function renderDetail(s){
     el('p',{className:'detail-note',textContent:s.availability_reason||'La disponibilité dépend du moteur installé sur le serveur et des fichiers système fournis légalement par l’utilisateur.'})
   );
   const launch=el('button',{textContent:'Lancer une session',disabled:!s.available});
-  launch.onclick=()=>start(s);
+  let gameSel=null;   // systemes sans menu (PS4) : on choisit un jeu parmi ceux envoyes par le joueur
+  if(s.needs_game){
+    gameSel=el('select',{className:'game-select',title:'Jeu à lancer'});
+    gameSel.append(el('option',{value:'',textContent:'Chargement des jeux…'}));
+    api('/api/games/'+s.id).then(list=>{
+      gameSel.replaceChildren(...(list.length?list.map(g=>el('option',{value:g,textContent:g})):[el('option',{value:'',textContent:'Aucun jeu envoyé (dossier games/<nom>/eboot.bin)'})]));
+      launch.disabled=!s.available||!list.length;
+    }).catch(()=>{});
+    launch.disabled=true;
+  }
+  launch.onclick=()=>start(s,gameSel&&gameSel.value);
   const files=el('button',{className:'ghost',textContent:'Gérer mes fichiers système'});
   files.onclick=()=>{$('files').classList.remove('hidden');$('fsys').value=s.id;listFiles();$('files').scrollIntoView({behavior:'smooth',block:'start'})};
   const right=el('div',{className:'detail-panel'},
@@ -396,7 +406,7 @@ function renderDetail(s){
     el('h2',{textContent:s.engine_installed===false?'Moteur à installer':'Préparation de la plateforme'}),
     el('p',{className:'detail-note',textContent:s.catalog_only?'Cette plateforme est référencée à titre informatif. Son moteur ne peut pas être lancé depuis cette version.':s.engine_installed===false?'Le moteur doit être installé sur l’instance serveur par l’administrateur. Cette interface ne déclenche pas encore une installation serveur.':'Le moteur est présent ou configuré. Ajoute les fichiers système requis si nécessaire, puis lance une session.'})
   );
-  const actions=el('div',{className:'detail-actions'});actions.append(launch,files);right.append(actions);
+  const actions=el('div',{className:'detail-actions'});if(gameSel)actions.append(gameSel);actions.append(launch,files);right.append(actions);
   box.append(left,right);
 }
 function renderSystems(){
@@ -479,9 +489,9 @@ async function loadAdmin(){
 }
 
 /* ---------- session de jeu ---------- */
-async function start(s){
+async function start(s,game){
   $('notice').classList.add('hidden');
-  try{current=await api('/api/sessions/'+s.id,{method:'POST'})}
+  try{current=await api('/api/sessions/'+s.id+(game?'?game='+encodeURIComponent(game):''),{method:'POST'})}
   catch(e){$('notice').textContent=e.message;$('notice').classList.remove('hidden');return}
   $('app').classList.add('hidden');$('player').classList.remove('hidden');
   $('pname').textContent=s.name;$('pnotice').replaceChildren();
